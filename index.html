@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIS 500kV — متتبع إشارات الخلية</title>
+<meta name="theme-color" content="#1E252B">
+<meta name="description" content="متتبع إشارات الخلية — طبقة بيانات ومنطق وعرض لتطبيق GIS 500kV">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-r">
+    <h1 id="hdr-title">الإشارات</h1>
+    <p id="hdr-sub">شروط التعشيق =B03.B</p>
+  </div>
+  <div class="hdr-l"><span class="ltr" dir="ltr">GIS · 500kV</span></div>
+</header>
+
+<nav class="tabs" id="tabs"></nav>
+
+<main id="view"></main>
+
+<footer class="status" id="status"></footer>
+<div class="toast" id="toast"></div>
+
+<script src="assets/data.js"></script>
+<script src="assets/logic.js"></script>
+<script src="assets/ui.js"></script>
+<script>UI.init();</script>
+</body>
+</html>

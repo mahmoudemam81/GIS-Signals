@@ -1,0 +1,15 @@
+{
+  "name": "GIS 500kV — متتبع إشارات الخلية",
+  "short_name": "GIS 500kV",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1E252B",
+  "theme_color": "#1E252B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
