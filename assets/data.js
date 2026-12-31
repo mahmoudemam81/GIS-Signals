@@ -15,7 +15,7 @@ var GISData = (function () {
     Cell:    { code: 'الكود', name: 'الاسم', type: 'النوع', voltage: 'الجهد', approvedDrawing: 'رسمة معتمدة', notes: 'ملاحظات' },
     Section: { code: 'الكود', name: 'الاسم', document: 'المستند', fromPage: 'من صفحة – إلى صفحة', toPage: 'إلى صفحة' },
     Page:    { number: 'رقم الصفحة', title: 'العنوان', image: 'صورة الصفحة' },
-    Signal:  { label: 'التسمية بالإنجليزي', arabic: 'الشرح', type: 'النوع', fromTerminal: 'من ترمينال', toTerminal: 'إلى ترمينال', deviceRef: 'مرجع الجهاز', page: 'الصفحة' },
+    Signal:  { label: 'التسمية بالإنجليزي', arabic: 'الشرح', type: 'النوع', fromTerminal: 'من ترمينال (الشريط)', fromPin: 'من طرف', toTerminal: 'إلى ترمينال (الشريط)', toPin: 'إلى طرف', deviceRef: 'مرجع الجهاز', page: 'الصفحة' },
     Path:    { name: 'الاسم', startSignal: 'إشارة البداية' },
     Step:    { order: 'الترتيب', page: 'الصفحة', highlight: 'مكان التظليل', text: 'النص الإنجليزي', arabic: 'الشرح' }
   };
@@ -50,6 +50,8 @@ var GISData = (function () {
           document: '', fromPage: null, toPage: null }
       ],
       pages: [
+        { id: 'P6', sectionId: 'R1-B03', number: 6,
+          title: 'Alarm signals — =B03+R1 /NAM1', image: 'assets/img/page06.png' },
         { id: 'P22', sectionId: 'LCC-B03', number: 22,
           title: 'Interlocking conditions =B03.B', image: 'assets/img/page22.png' }
       ],
@@ -70,7 +72,12 @@ var GISData = (function () {
         { id: 'S14', cellId: 'B03', page: 22, label: 'Earthing release key switch -S204 "on"', arabic: 'مفتاح تشغيل الأرضي مفعّل', type: 'status', deviceRef: '-S204', fromTerminal: '', toTerminal: '' },
         { id: 'S15', cellId: 'B03', page: 22, label: 'PS side lock-out relay not operated ***)', arabic: 'ريلاي القفل الجانبي لم يعمل', type: 'alarm', deviceRef: 'P5', fromTerminal: '', toTerminal: '' },
         { id: 'S16', cellId: 'B03', page: 22, label: 'generator synchronizing running *)', arabic: 'المولد في وضع التزامن', type: 'alarm', deviceRef: 'SYN', fromTerminal: '', toTerminal: '' },
-        { id: 'S17', cellId: 'B03', page: 22, label: '3L+ interlocking voltage', arabic: 'جهد التعشيق', type: 'measure', deviceRef: '3L+', fromTerminal: '', toTerminal: '' }
+        { id: 'S17', cellId: 'B03', page: 22, label: '3L+ interlocking voltage', arabic: 'جهد التعشيق', type: 'measure', deviceRef: '3L+', fromTerminal: '', toTerminal: '' },
+        { id: 'S18', cellId: 'B03', page: 6, label: 'TRIP CIRCUIT SUPERVISION OPERATE TRIP COIL 2', arabic: 'إشراف دائرة الفصل: تشغيل كويل الفصل 2', type: 'alarm', deviceRef: '-K720 /NAZ3.3', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S19', cellId: 'B03', page: 6, label: 'TRIP CIRCUIT SUPERVISION OPERATE TRIP COIL 1', arabic: 'إشراف دائرة الفصل: تشغيل كويل الفصل 1', type: 'alarm', deviceRef: '-K710 /NAZ3.2', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S20', cellId: 'B03', page: 6, label: 'TRIP 1 FROM GEN.STATION', arabic: 'فصل 1 من محطة التوليد', type: 'alarm', deviceRef: '-K611a /NAZ1.7 · 7PA26', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S21', cellId: 'B03', page: 6, label: 'Trip From Adj C.B 500KV BF STAGE 2', arabic: 'فصل من القاطع المجاور 500kV — مرحلة 2 لفشل القاطع', type: 'alarm', deviceRef: '-K613a /NAZ1.6 · 7PA26', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S22', cellId: 'B03', page: 6, label: 'LOCK OUT OPERATE', arabic: 'تشغيل قفل القاطع (Lock-out)', type: 'alarm', deviceRef: '-K610 /NAZ3.6 · 7PA22', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' }
       ],
       paths: [
         { id: 'PATH01', cellId: 'B03', name: 'مسار إقفال القاطع — المسار المركّب', startSignal: '' },
@@ -90,7 +97,12 @@ var GISData = (function () {
         { id: 'PATH-S14', cellId: 'B03', name: 'مسار إشارة: مفتاح تشغيل الأرضي مفعّل', startSignal: 'Earthing release key switch -S204 "on"' },
         { id: 'PATH-S15', cellId: 'B03', name: 'مسار إشارة: ريلاي القفل الجانبي لم يعمل', startSignal: 'PS side lock-out relay not operated ***)' },
         { id: 'PATH-S16', cellId: 'B03', name: 'مسار إشارة: المولد في وضع التزامن', startSignal: 'generator synchronizing running *)' },
-        { id: 'PATH-S17', cellId: 'B03', name: 'مسار إشارة: جهد التعشيق', startSignal: '3L+ interlocking voltage' }
+        { id: 'PATH-S17', cellId: 'B03', name: 'مسار إشارة: جهد التعشيق', startSignal: '3L+ interlocking voltage' },
+        { id: 'PATH-S18', cellId: 'B03', name: 'مسار إشارة: إشراف دائرة الفصل: تشغيل كويل الفصل 2', startSignal: 'TRIP CIRCUIT SUPERVISION OPERATE TRIP COIL 2' },
+        { id: 'PATH-S19', cellId: 'B03', name: 'مسار إشارة: إشراف دائرة الفصل: تشغيل كويل الفصل 1', startSignal: 'TRIP CIRCUIT SUPERVISION OPERATE TRIP COIL 1' },
+        { id: 'PATH-S20', cellId: 'B03', name: 'مسار إشارة: فصل 1 من محطة التوليد', startSignal: 'TRIP 1 FROM GEN.STATION' },
+        { id: 'PATH-S21', cellId: 'B03', name: 'مسار إشارة: فصل من القاطع المجاور 500kV — مرحلة 2 لفشل القاطع', startSignal: 'Trip From Adj C.B 500KV BF STAGE 2' },
+        { id: 'PATH-S22', cellId: 'B03', name: 'مسار إشارة: تشغيل قفل القاطع (Lock-out)', startSignal: 'LOCK OUT OPERATE' }
       ],
       steps: [
         { id: 'ST1', pathId: 'PATH01', order: 1, page: 22, highlight: {x:0.76056, y:0.10867, w:0.05191, h:0.01295},
@@ -138,7 +150,17 @@ var GISData = (function () {
         { id: 'STEP-S16', pathId: 'PATH-S16', order: 1, page: 22, highlight: {x:0.29457, y:0.10304, w:0.07525, h:0.02984},
           text: 'generator synchronizing running *)', arabic: 'المولد في وضع التزامن' },
         { id: 'STEP-S17', pathId: 'PATH-S17', order: 1, page: 22, highlight: {x:0.11751, y:0.79786, w:0.07565, h:0.01802},
-          text: '3L+ interlocking voltage', arabic: 'جهد التعشيق' }
+          text: '3L+ interlocking voltage', arabic: 'جهد التعشيق' },
+        { id: 'STEP-S18', pathId: 'PATH-S18', order: 1, page: 6, highlight: {x:0.11832, y:0.06334, w:0.11289, h:0.03463},
+          text: 'TRIP CIRCUIT SUPERVISION OPERATE TRIP COIL 2', arabic: 'إشراف دائرة الفصل: تشغيل كويل الفصل 2' },
+        { id: 'STEP-S19', pathId: 'PATH-S19', order: 1, page: 6, highlight: {x:0.30033, y:0.06334, w:0.10715, h:0.03463},
+          text: 'TRIP CIRCUIT SUPERVISION OPERATE TRIP COIL 1', arabic: 'إشراف دائرة الفصل: تشغيل كويل الفصل 1' },
+        { id: 'STEP-S20', pathId: 'PATH-S20', order: 1, page: 6, highlight: {x:0.45638, y:0.06123, w:0.09146, h:0.01562},
+          text: 'TRIP 1 FROM GEN.STATION', arabic: 'فصل 1 من محطة التوليد' },
+        { id: 'STEP-S21', pathId: 'PATH-S21', order: 1, page: 6, highlight: {x:0.55539, y:0.06334, w:0.05192, h:0.03885},
+          text: 'Trip From Adj C.B 500KV BF STAGE 2', arabic: 'فصل من القاطع المجاور 500kV — مرحلة 2 لفشل القاطع' },
+        { id: 'STEP-S22', pathId: 'PATH-S22', order: 1, page: 6, highlight: {x:0.61576, y:0.06419, w:0.07184, h:0.01689},
+          text: 'LOCK OUT OPERATE', arabic: 'تشغيل قفل القاطع (Lock-out)' }
       ],
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
     };

@@ -245,3 +245,4 @@ main{flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden}
   .lk-head{display:none}
   .lk{grid-template-columns:1fr 1fr; gap:4px 10px; font-size:11px}
 }
+.ref .tm{display:block; font-size:9.5px; color:var(--mut); font-style:normal; margin-top:2px; letter-spacing:0}

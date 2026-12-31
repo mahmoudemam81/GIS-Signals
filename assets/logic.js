@@ -146,18 +146,42 @@ var GISLogic = (function () {
   /* ---------- التحقق من الترمينالات ---------- */
   var TERM_RE = /^=[A-Z]{1,3}[0-9]{1,4}\+[A-Z0-9]{1,6}-[A-Z0-9]{1,6}$/;
 
+  var PIN_RE = /^[0-9A-Z]{1,6}$/;
+
   function validateTerminal(term) {
     var t = String(term || '').trim();
     if (!t) return { ok: false, state: 'missing', msg: 'مش محدد' };
-    if (!TERM_RE.test(t)) return { ok: false, state: 'bad', msg: 'صيغة غلط — المفروض =B03+R1-X100' };
+    if (!TERM_RE.test(t)) return { ok: false, state: 'bad', msg: 'صيغة غلط — المفروض =B03+R1-X321' };
     return { ok: true, state: 'ok', msg: 'سليم' };
   }
 
+  function validatePin(pin) {
+    var t = String(pin || '').trim();
+    if (!t) return { ok: false, state: 'missing', msg: 'الطرف مش محدد' };
+    if (!PIN_RE.test(t)) return { ok: false, state: 'bad', msg: 'رقم الطرف غلط' };
+    return { ok: true, state: 'ok', msg: 'سليم' };
+  }
+
+  /* الترمينال كامل للعرض: الشريط:الطرف  مثل =B03+R1-X321:6 */
+  function termFull(sig, side) {
+    var strip = String(sig[side + 'Terminal'] || '').trim();
+    var pin = String(sig[side + 'Pin'] || '').trim();
+    if (!strip) return '';
+    return pin ? (strip + ':' + pin) : strip;
+  }
+
+  function validateSide(s, side) {
+    var a = validateTerminal(s[side + 'Terminal']), b = validatePin(s[side + 'Pin']);
+    return { ok: a.ok && b.ok, strip: a, pin: b };
+  }
+
   function validateSignal(s) {
-    var a = validateTerminal(s.fromTerminal), b = validateTerminal(s.toTerminal);
+    var a = validateSide(s, 'from'), b = validateSide(s, 'to');
     var problems = [];
-    if (!a.ok) problems.push('من ترمينال: ' + a.msg);
-    if (!b.ok) problems.push('إلى ترمينال: ' + b.msg);
+    if (!a.strip.ok) problems.push('من ترمينال: ' + a.strip.msg);
+    if (!a.pin.ok) problems.push('من طرف: ' + a.pin.msg);
+    if (!b.strip.ok) problems.push('إلى ترمينال: ' + b.strip.msg);
+    if (!b.pin.ok) problems.push('إلى طرف: ' + b.pin.msg);
     return { ok: problems.length === 0, problems: problems, from: a, to: b };
   }
 
@@ -166,8 +190,9 @@ var GISLogic = (function () {
     data.signals.forEach(function (s) {
       var v = validateSignal(s);
       if (v.ok) { ok++; return; }
-      if (v.from.state === 'bad' || v.to.state === 'bad') bad++;
-      if (v.from.state === 'missing' || v.to.state === 'missing') missing++;
+      var st = [v.from.strip.state, v.from.pin.state, v.to.strip.state, v.to.pin.state];
+      if (st.indexOf('bad') >= 0) bad++;
+      if (st.indexOf('missing') >= 0) missing++;
     });
     return { total: data.signals.length, ok: ok, missing: missing, bad: bad };
   }
@@ -185,7 +210,7 @@ var GISLogic = (function () {
     pagesOfCell: pagesOfCell, signalsOfCell: signalsOfCell, signalsOfPage: signalsOfPage, pageByNumber: pageByNumber,
     sectionById: sectionById, sectionOfPage: sectionOfPage, links: links,
     pathForSignal: pathForSignal, pathsOfCell: pathsOfCell, stepsOfPath: stepsOfPath, stepNeighbour: stepNeighbour,
-    validateTerminal: validateTerminal, validateSignal: validateSignal, validationReport: validationReport,
+    validateTerminal: validateTerminal, validatePin: validatePin, termFull: termFull, validateSignal: validateSignal, validationReport: validationReport,
     highlightStyle: highlightStyle
   };
 })();

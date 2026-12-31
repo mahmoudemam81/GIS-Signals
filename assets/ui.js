@@ -110,7 +110,7 @@ var UI = (function () {
       var path = GISLogic.pathForSignal(d, s.label);
       return '<div class="row' + (i % 2 ? ' alt' : '') + '" data-signal="' + esc(s.id) + '">' +
         '<span class="badge" style="--c:' + tm.color + '"><b>' + tm.ar + '</b><i class="ltr" dir="ltr">' + tm.en + '</i></span>' +
-        '<span class="ref ltr" dir="ltr">' + esc(s.deviceRef) + '</span>' +
+        '<span class="ref ltr" dir="ltr">' + esc(s.deviceRef) + termLine(s) + '</span>' +
         '<span class="lbl ltr" dir="ltr">' + esc(s.label) + '</span>' +
         '<span class="ar">' + esc(s.arabic) + '</span>' +
         '<span class="act">' + (path ? '<button class="mini" data-trace="' + esc(s.id) + '">تتبع</button>' : '<span class="muted">—</span>') + '</span>' +
@@ -125,8 +125,10 @@ var UI = (function () {
         '<span>البيانات الأولية فيها LCC بصفحة 22 وإشاراتها للخلية B03. باقي الخلايا عندها الرسمة المعتمدة بس.</span></div>'
       : '';
 
-    var firstSec = pages.length ? GISLogic.sectionOfPage(d, pages[0].number) : null;
-    var pageInfo = pages.length ? ((firstSec ? firstSec.code + ' · ' : '') + 'صفحة ' + pages[0].number) : 'مفيش صفحات مسجّلة';
+    var pageInfo = pages.length ? pages.map(function (p) {
+      var sc = GISLogic.sectionOfPage(d, p.number);
+      return 'ص ' + p.number + (sc ? ' ' + sc.code : '');
+    }).join(' · ') : 'مفيش صفحات مسجّلة';
 
     $('#view').innerHTML =
       '<div class="bar">' +
@@ -163,7 +165,7 @@ var UI = (function () {
         var path = GISLogic.pathForSignal(GISData.all(), s.label);
         return '<div class="row' + (i % 2 ? ' alt' : '') + '" data-signal="' + esc(s.id) + '">' +
           '<span class="badge" style="--c:' + tm.color + '"><b>' + tm.ar + '</b><i class="ltr" dir="ltr">' + tm.en + '</i></span>' +
-          '<span class="ref ltr" dir="ltr">' + esc(s.deviceRef) + '</span>' +
+          '<span class="ref ltr" dir="ltr">' + esc(s.deviceRef) + termLine(s) + '</span>' +
           '<span class="lbl ltr" dir="ltr">' + esc(s.label) + '</span>' +
           '<span class="ar">' + esc(s.arabic) + '</span>' +
           '<span class="act">' + (path ? '<button class="mini" data-trace="' + esc(s.id) + '">تتبع</button>' : '<span class="muted">—</span>') + '</span>' +
@@ -173,8 +175,15 @@ var UI = (function () {
       bindTraceButtons();
     });
     bindTraceButtons();
-    q.focus();
+    /* مفيش focus تلقائي على خانة البحث — الكيبورد بيفتح بس لما المستخدم يدوس عليها */
     var v = q.value; q.value = ''; q.value = v;
+  }
+
+  /* سطر الترمينالات تحت مرجع الجهاز: من ... → إلى ... */
+  function termLine(s) {
+    var a = GISLogic.termFull(s, 'from'), b = GISLogic.termFull(s, 'to');
+    var t = (a || b) ? (' · ' + (a || '—') + ' → ' + (b || '—')) : '';
+    return '<i class="tm">' + L('ص ' + s.page) + esc(t) + '</i>';
   }
 
   function bindTraceButtons() {
@@ -400,7 +409,7 @@ var UI = (function () {
           '<div class="kv"><span>سليمة</span><b class="ok-t">' + L(rep.ok) + '</b></div>' +
           '<div class="kv"><span>ناقصة</span><b class="warn-t">' + L(rep.missing) + '</b></div>' +
           '<div class="kv"><span>صيغة غلط</span><b class="bad-t">' + L(rep.bad) + '</b></div>' +
-          '<p class="muted small">القاعدة: الترمينال لازم يكون بالشكل ' + L('=B03+R1-X100') + '</p>' +
+          '<p class="muted small">القاعدة: الشريط بالشكل ' + L('=B03+R1-X321') + ' والطرف رقم، وبيتعرضوا مع بعض ' + L('=B03+R1-X321:6') + '. اسم الكابينة (/NAM4.1) يتحفظ في مرجع الجهاز.</p>' +
         '</div>' +
         '<div class="card danger">' +
           '<h3>إعادة الضبط</h3>' +
