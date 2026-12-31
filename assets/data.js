@@ -9,6 +9,8 @@ var GISData = (function () {
   var KEY = 'gis500.v2';
   var BKEY = 'gis500.backups.v1';
   var MAX_BACKUPS = 5;
+  /* نسخة البيانات الأولية — بتزيد مع كل دفعة إشارات جديدة */
+  var SEED_VERSION = 3;
 
   /* أسماء الحقول كما هي في مخطط البيانات بالظبط */
   var SCHEMA = {
@@ -31,6 +33,8 @@ var GISData = (function () {
   function seed() {
     return {
       version: 2,
+      seedVersion: SEED_VERSION,
+      userTouched: false,
       cells: [
         { id: 'B03', code: '=B03', name: 'المحول الرئيسى', type: 'محول رئيسى', voltage: '500kV',
           approvedDrawing: 'assets/img/sld-b03.png', notes: 'خلية المحول الرئيسى — دائرة مزدوجة' },
@@ -50,6 +54,12 @@ var GISData = (function () {
           document: '', fromPage: null, toPage: null }
       ],
       pages: [
+        { id: 'P7', sectionId: 'R1-B03', number: 7,
+          title: 'Processing circuits 7SS523 — =B03+R1 /NAM2', image: 'assets/img/page07.png' },
+        { id: 'P8', sectionId: 'R1-B03', number: 8,
+          title: 'Processing circuits B.failur & synch-check 7VK611 — /NAM3', image: 'assets/img/page08.png' },
+        { id: 'P9', sectionId: 'R1-B03', number: 9,
+          title: 'Processing circuits — =B03+R1 /NAM4', image: 'assets/img/page09.png' },
         { id: 'P6', sectionId: 'R1-B03', number: 6,
           title: 'Alarm signals — =B03+R1 /NAM1', image: 'assets/img/page06.png' },
         { id: 'P22', sectionId: 'LCC-B03', number: 22,
@@ -78,6 +88,20 @@ var GISData = (function () {
         { id: 'S20', cellId: 'B03', page: 6, label: 'TRIP 1 FROM GEN.STATION', arabic: 'فصل 1 من محطة التوليد', type: 'alarm', deviceRef: '-K611a /NAZ1.7 · 7PA26', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
         { id: 'S21', cellId: 'B03', page: 6, label: 'Trip From Adj C.B 500KV BF STAGE 2', arabic: 'فصل من القاطع المجاور 500kV — مرحلة 2 لفشل القاطع', type: 'alarm', deviceRef: '-K613a /NAZ1.6 · 7PA26', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
         { id: 'S22', cellId: 'B03', page: 6, label: 'LOCK OUT OPERATE', arabic: 'تشغيل قفل القاطع (Lock-out)', type: 'alarm', deviceRef: '-K610 /NAZ3.6 · 7PA22', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' }
+,
+        { id: 'S23', cellId: 'B03', page: 7, label: 'Q1 ON', arabic: 'حالة القاطع Q1: مغلق (ON)', type: 'status', deviceRef: 'CB 1 · -Q1 · =B03+S1', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S24', cellId: 'B03', page: 7, label: 'Q1 OFF', arabic: 'حالة القاطع Q1: مفتوح (OFF)', type: 'status', deviceRef: 'CB 1 · -Q1 · =B03+S1', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S25', cellId: 'B03', page: 7, label: 'Q01 ON', arabic: 'حالة سكشنير الخط Q01: مغلق (ON)', type: 'status', deviceRef: 'CB 1 · -Q01 · =B03+S1', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S26', cellId: 'B03', page: 7, label: 'Q01 OFF', arabic: 'حالة سكشنير الخط Q01: مفتوح (OFF)', type: 'status', deviceRef: 'CB 1 · -Q01 · =B03+S1', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S27', cellId: 'B03', page: 7, label: 'TRIP FROM EXTERNAL CIRCUIT BREAKER FAILURE "STAGE 2"', arabic: 'فصل من دائرة فشل القاطع الخارجية — مرحلة 2', type: 'command', deviceRef: '-F304 /NAZ6.5 · 7VK610 → -S304 /NAZ6.1 · 7XV7500', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S28', cellId: 'B03', page: 8, label: 'SYN.START FOR MANUAL CLOSING', arabic: 'بدء التزامن للإقفال اليدوي', type: 'command', deviceRef: '/NAM3 · BE20 · 7VK611', fromTerminal: '=B03+R1-X00', fromPin: '17', toTerminal: '=B03+R1-X353', toPin: '10' },
+        { id: 'S29', cellId: 'B03', page: 8, label: 'BB VT MCB,BB VT ISO.AND FEEDER VT MCB CLOSED FOR SYN.RELEASE', arabic: 'قواطع جهد الباص بار ومحول الجهد ومفتاح عزل الباص مغلقة — إذن التزامن', type: 'status', deviceRef: '/NAM3 · BE19 · 7VK611', fromTerminal: '=B03+R1-X00', fromPin: '18', toTerminal: '=B03+R1-X353', toPin: '9' },
+        { id: 'S30', cellId: 'B03', page: 8, label: 'C.B FAULTY', arabic: 'عطل في القاطع', type: 'status', deviceRef: '/NAM3 · BE18 · 7VK611', fromTerminal: '=B03+R1-X00', fromPin: '19', toTerminal: '=B03+R1-X353', toPin: '8' },
+        { id: 'S31', cellId: 'B03', page: 8, label: 'C.B CLOSED PHASE L3', arabic: 'القاطع مغلق — الوجه L3', type: 'status', deviceRef: '/NAM3 · BE17 · 7VK611', fromTerminal: '=B03+R1-X00', fromPin: '20', toTerminal: '=B03+R1-X353', toPin: '5' },
+        { id: 'S32', cellId: 'B03', page: 8, label: 'C.B CLOSED PHASE L2', arabic: 'القاطع مغلق — الوجه L2', type: 'status', deviceRef: '/NAM3 · BE16 · 7VK611', fromTerminal: '=B03+R1-X00', fromPin: '21', toTerminal: '=B03+R1-X353', toPin: '6' },
+        { id: 'S33', cellId: 'B03', page: 8, label: 'C.B CLOSED PHASE L1', arabic: 'القاطع مغلق — الوجه L1', type: 'status', deviceRef: '/NAM3 · BE15 · 7VK611', fromTerminal: '=B03+R1-X00', fromPin: '22', toTerminal: '=B03+R1-X353', toPin: '7' },
+        { id: 'S34', cellId: 'B03', page: 8, label: 'BF PROTECTION INITIATION 3 POLE', arabic: 'بدء الحماية لفشل القاطع — ثلاث أوجه', type: 'command', deviceRef: '-F304 /NAZ6.5 · 7VK610 · BE2', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' },
+        { id: 'S35', cellId: 'B03', page: 9, label: 'GIB DIFF.PROTECTION TRIP', arabic: 'فصل الحماية التفاضلية للقاطع (GIB diff. protection)', type: 'command', deviceRef: '-F301 /NAZ2.1 · 7UT612 → -S301 /NAZ2.5 → -K30b /NAZ1.5 · 7PA26', fromTerminal: '', fromPin: '', toTerminal: '', toPin: '' }
       ],
       paths: [
         { id: 'PATH01', cellId: 'B03', name: 'مسار إقفال القاطع — المسار المركّب', startSignal: '' },
@@ -103,6 +127,20 @@ var GISData = (function () {
         { id: 'PATH-S20', cellId: 'B03', name: 'مسار إشارة: فصل 1 من محطة التوليد', startSignal: 'TRIP 1 FROM GEN.STATION' },
         { id: 'PATH-S21', cellId: 'B03', name: 'مسار إشارة: فصل من القاطع المجاور 500kV — مرحلة 2 لفشل القاطع', startSignal: 'Trip From Adj C.B 500KV BF STAGE 2' },
         { id: 'PATH-S22', cellId: 'B03', name: 'مسار إشارة: تشغيل قفل القاطع (Lock-out)', startSignal: 'LOCK OUT OPERATE' }
+,
+        { id: 'PATH-S23', cellId: 'B03', name: 'مسار إشارة: حالة القاطع Q1: مغلق (ON)', startSignal: 'Q1 ON' },
+        { id: 'PATH-S24', cellId: 'B03', name: 'مسار إشارة: حالة القاطع Q1: مفتوح (OFF)', startSignal: 'Q1 OFF' },
+        { id: 'PATH-S25', cellId: 'B03', name: 'مسار إشارة: حالة سكشنير الخط Q01: مغلق (ON)', startSignal: 'Q01 ON' },
+        { id: 'PATH-S26', cellId: 'B03', name: 'مسار إشارة: حالة سكشنير الخط Q01: مفتوح (OFF)', startSignal: 'Q01 OFF' },
+        { id: 'PATH-S27', cellId: 'B03', name: 'مسار إشارة: فصل من دائرة فشل القاطع الخارجية — مرحلة 2', startSignal: 'TRIP FROM EXTERNAL CIRCUIT BREAKER FAILURE "STAGE 2"' },
+        { id: 'PATH-S28', cellId: 'B03', name: 'مسار إشارة: بدء التزامن للإقفال اليدوي', startSignal: 'SYN.START FOR MANUAL CLOSING' },
+        { id: 'PATH-S29', cellId: 'B03', name: 'مسار إشارة: قواطع جهد الباص بار ومحول الجهد ومفتاح عزل الباص مغلقة — إذن التزامن', startSignal: 'BB VT MCB,BB VT ISO.AND FEEDER VT MCB CLOSED FOR SYN.RELEASE' },
+        { id: 'PATH-S30', cellId: 'B03', name: 'مسار إشارة: عطل في القاطع', startSignal: 'C.B FAULTY' },
+        { id: 'PATH-S31', cellId: 'B03', name: 'مسار إشارة: القاطع مغلق — الوجه L3', startSignal: 'C.B CLOSED PHASE L3' },
+        { id: 'PATH-S32', cellId: 'B03', name: 'مسار إشارة: القاطع مغلق — الوجه L2', startSignal: 'C.B CLOSED PHASE L2' },
+        { id: 'PATH-S33', cellId: 'B03', name: 'مسار إشارة: القاطع مغلق — الوجه L1', startSignal: 'C.B CLOSED PHASE L1' },
+        { id: 'PATH-S34', cellId: 'B03', name: 'مسار إشارة: بدء الحماية لفشل القاطع — ثلاث أوجه', startSignal: 'BF PROTECTION INITIATION 3 POLE' },
+        { id: 'PATH-S35', cellId: 'B03', name: 'مسار إشارة: فصل الحماية التفاضلية للقاطع (GIB diff. protection)', startSignal: 'GIB DIFF.PROTECTION TRIP' }
       ],
       steps: [
         { id: 'ST1', pathId: 'PATH01', order: 1, page: 22, highlight: {x:0.76056, y:0.10867, w:0.05191, h:0.01295},
@@ -161,6 +199,33 @@ var GISData = (function () {
           text: 'Trip From Adj C.B 500KV BF STAGE 2', arabic: 'فصل من القاطع المجاور 500kV — مرحلة 2 لفشل القاطع' },
         { id: 'STEP-S22', pathId: 'PATH-S22', order: 1, page: 6, highlight: {x:0.61576, y:0.06419, w:0.07184, h:0.01689},
           text: 'LOCK OUT OPERATE', arabic: 'تشغيل قفل القاطع (Lock-out)' }
+,
+        { id: 'STEP-S23', pathId: 'PATH-S23', order: 1, page: 7, highlight: {x:0.19469, y:0.13387, w:0.02717, h:0.01436},
+          text: 'Q1 ON', arabic: 'حالة القاطع Q1: مغلق (ON)' },
+        { id: 'STEP-S24', pathId: 'PATH-S24', order: 1, page: 7, highlight: {x:0.25506, y:0.13387, w:0.02867, h:0.01436},
+          text: 'Q1 OFF', arabic: 'حالة القاطع Q1: مفتوح (OFF)' },
+        { id: 'STEP-S25', pathId: 'PATH-S25', order: 1, page: 7, highlight: {x:0.31542, y:0.13387, w:0.02867, h:0.01436},
+          text: 'Q01 ON', arabic: 'حالة سكشنير الخط Q01: مغلق (ON)' },
+        { id: 'STEP-S26', pathId: 'PATH-S26', order: 1, page: 7, highlight: {x:0.37428, y:0.13387, w:0.03169, h:0.01436},
+          text: 'Q01 OFF', arabic: 'حالة سكشنير الخط Q01: مفتوح (OFF)' },
+        { id: 'STEP-S27', pathId: 'PATH-S27', order: 1, page: 7, highlight: {x:0.53577, y:0.10135, w:0.10715, h:0.04223},
+          text: 'TRIP FROM EXTERNAL CIRCUIT BREAKER FAILURE "STAGE 2"', arabic: 'فصل من دائرة فشل القاطع الخارجية — مرحلة 2' },
+        { id: 'STEP-S28', pathId: 'PATH-S28', order: 1, page: 8, highlight: {x:0.18593, y:0.12078, w:0.01388, h:0.14020},
+          text: 'SYN.START FOR MANUAL CLOSING', arabic: 'بدء التزامن للإقفال اليدوي' },
+        { id: 'STEP-S29', pathId: 'PATH-S29', order: 1, page: 8, highlight: {x:0.23332, y:0.09544, w:0.01962, h:0.18243},
+          text: 'BB VT MCB,BB VT ISO.AND FEEDER VT MCB CLOSED FOR SYN.RELEASE', arabic: 'قواطع جهد الباص بار ومحول الجهد ومفتاح عزل الباص مغلقة — إذن التزامن' },
+        { id: 'STEP-S30', pathId: 'PATH-S30', order: 1, page: 8, highlight: {x:0.29067, y:0.16385, w:0.00966, h:0.05743},
+          text: 'C.B FAULTY', arabic: 'عطل في القاطع' },
+        { id: 'STEP-S31', pathId: 'PATH-S31', order: 1, page: 8, highlight: {x:0.34802, y:0.16807, w:0.00936, h:0.10093},
+          text: 'C.B CLOSED PHASE L3', arabic: 'القاطع مغلق — الوجه L3' },
+        { id: 'STEP-S32', pathId: 'PATH-S32', order: 1, page: 8, highlight: {x:0.40024, y:0.16807, w:0.00936, h:0.10093},
+          text: 'C.B CLOSED PHASE L2', arabic: 'القاطع مغلق — الوجه L2' },
+        { id: 'STEP-S33', pathId: 'PATH-S33', order: 1, page: 8, highlight: {x:0.45276, y:0.16807, w:0.00936, h:0.10093},
+          text: 'C.B CLOSED PHASE L1', arabic: 'القاطع مغلق — الوجه L1' },
+        { id: 'STEP-S34', pathId: 'PATH-S34', order: 1, page: 8, highlight: {x:0.67099, y:0.14062, w:0.00966, h:0.14569},
+          text: 'BF PROTECTION INITIATION 3 POLE', arabic: 'بدء الحماية لفشل القاطع — ثلاث أوجه' },
+        { id: 'STEP-S35', pathId: 'PATH-S35', order: 1, page: 9, highlight: {x:0.45457, y:0.19257, w:0.08210, h:0.01689},
+          text: 'GIB DIFF.PROTECTION TRIP', arabic: 'فصل الحماية التفاضلية للقاطع (GIB diff. protection)' }
       ],
       meta: { createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
     };
@@ -171,16 +236,34 @@ var GISData = (function () {
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  var seedEvent = null;   /* {kind:'updated'|'pending', from, to} */
+
   function load() {
     if (db) return db;
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
     if (!raw) { db = seed(); save(); return db; }
-    try {
-      var parsed = JSON.parse(raw);
-      db = normalize(parsed);
-    } catch (e) {
+    var parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+    if (!parsed) { db = seed(); save(); return db; }
+
+    var stored = (typeof parsed.seedVersion === 'number') ? parsed.seedVersion : 0;
+    var touched = (parsed.userTouched === true);
+
+    /* بيانات قديمة مااتلمستش: تتستبدل بالجديدة لوحدها */
+    if (stored < SEED_VERSION && !touched) {
+      var created = (parsed.meta || {}).createdAt || new Date().toISOString();
       db = seed();
+      db.meta = { createdAt: created, updatedAt: new Date().toISOString() };
+      save();
+      seedEvent = { kind: 'updated', from: stored, to: SEED_VERSION };
+      return db;
+    }
+
+    db = normalize(parsed);
+    /* فيه بيانات للمستخدم: تفضل زي ما هي، ويظهر تنبيه */
+    if (stored < SEED_VERSION && touched) {
+      seedEvent = { kind: 'pending', from: stored, to: SEED_VERSION };
     }
     return db;
   }
@@ -193,8 +276,41 @@ var GISData = (function () {
       if (!Array.isArray(o[k])) o[k] = s[k];
     });
     o.version = 2;
+    if (typeof o.seedVersion !== 'number') o.seedVersion = 0;
+    if (typeof o.userTouched !== 'boolean') o.userTouched = false;
     o.meta = o.meta || s.meta;
     return o;
+  }
+
+  /* أي إضافة أو تعديل أو استيراد من المستخدم */
+  function markTouched() {
+    if (db) db.userTouched = true;
+    return db;
+  }
+
+  function seedNotice() { return seedEvent; }
+
+  function seedInfo() {
+    var d = load();
+    return { current: SEED_VERSION, stored: d.seedVersion, touched: d.userTouched,
+             pending: !!(seedEvent && seedEvent.kind === 'pending') };
+  }
+
+  /* تحديث البيانات الأولية مع الحفاظ على أي بيانات أدخلها المستخدم */
+  function applySeed() {
+    backup('قبل تحديث البيانات الأولية');
+    var s = seed(), d = load();
+    ['cells', 'sections', 'pages', 'signals', 'paths', 'steps'].forEach(function (k) {
+      var ids = {};
+      s[k].forEach(function (r) { ids[r.id] = true; });
+      var extra = (d[k] || []).filter(function (r) { return !ids[r.id]; });
+      d[k] = s[k].concat(extra);
+    });
+    d.seedVersion = SEED_VERSION;
+    d.userTouched = true;
+    seedEvent = null;
+    save();
+    return d;
   }
 
   function save() {
@@ -210,6 +326,7 @@ var GISData = (function () {
   function replace(data) {
     backup('قبل الاستيراد');
     db = normalize(clone(data));
+    db.userTouched = true;
     db.meta = db.meta || {};
     db.meta.updatedAt = new Date().toISOString();
     save();
@@ -243,6 +360,7 @@ var GISData = (function () {
       if (list[i].ts === ts) {
         backup('قبل الاستعادة');
         db = normalize(clone(list[i].data));
+        db.userTouched = true;
         save();
         return db;
       }
@@ -281,6 +399,8 @@ var GISData = (function () {
   return {
     SCHEMA: SCHEMA, TYPES: TYPES,
     all: all, load: load, save: save, replace: replace, resetToSeed: resetToSeed, seed: seed,
+    SEED_VERSION: SEED_VERSION, seedNotice: seedNotice, seedInfo: seedInfo,
+    applySeed: applySeed, markTouched: markTouched,
     exportJSON: exportJSON, importJSON: importJSON, counts: counts, storageInfo: storageInfo,
     backup: backup, backups: backups, restoreBackup: restoreBackup
   };

@@ -53,6 +53,27 @@ var UI = (function () {
   }
 
   /* ---------------- header + tabs ---------------- */
+  /* ---------------- تنبيه البيانات الأولية ---------------- */
+  function seedBar() {
+    var el = document.querySelector('#seedbar');
+    if (!el) return;
+    var n = GISData.seedNotice();
+    if (!n || n.kind !== 'pending') { el.className = 'seedbar'; el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    el.className = 'seedbar show';
+    el.innerHTML = '<span class="sb-txt">فيه بيانات أولية جديدة، تقدر تحدّثها من الإعدادات</span>' +
+      '<button class="mini" id="seedGo">افتح الإعدادات</button>' +
+      '<button class="mini ghost" id="seedX" aria-label="إخفاء">×</button>';
+    el.querySelector('#seedGo').addEventListener('click', function () {
+      state.tab = 'settings'; render();
+      var b = document.querySelector('#btnSeedApply');
+      if (b) b.focus({ preventScroll: true });
+    });
+    el.querySelector('#seedX').addEventListener('click', function () {
+      el.className = 'seedbar'; el.hidden = true; el.innerHTML = '';
+    });
+  }
+
   function renderShell() {
     var tab = TABS.filter(function (t) { return t.id === state.tab; })[0];
     $('#hdr-title').textContent = tab.ar;
@@ -343,6 +364,7 @@ var UI = (function () {
     var c = GISData.counts();
     var rep = GISLogic.validationReport(GISData.all());
     var bk = GISData.backups();
+    var si = GISData.seedInfo();
 
     var d = GISData.all();
     var secRows = d.sections.map(function (s) {
@@ -411,6 +433,16 @@ var UI = (function () {
           '<div class="kv"><span>صيغة غلط</span><b class="bad-t">' + L(rep.bad) + '</b></div>' +
           '<p class="muted small">القاعدة: الشريط بالشكل ' + L('=B03+R1-X321') + ' والطرف رقم، وبيتعرضوا مع بعض ' + L('=B03+R1-X321:6') + '. اسم الكابينة (/NAM4.1) يتحفظ في مرجع الجهاز.</p>' +
         '</div>' +
+        '<div class="card">' +
+          '<h3>البيانات الأولية <i class="ltr" dir="ltr">Seed</i></h3>' +
+          '<div class="kv"><span>نسخة البيانات الأولية الحالية</span><b>' + L(si.current) + '</b></div>' +
+          '<div class="kv"><span>النسخة المحفوظة عندك</span><b>' + L(si.stored) + '</b></div>' +
+          '<div class="kv"><span>فيه بيانات أدخلتها إنت</span><b>' + (si.touched ? 'أيوه — مش هتتلمس' : 'لأ') + '</b></div>' +
+          (si.stored < si.current
+            ? '<p class="muted small">فيه بيانات أولية أحدث. التحديث بيضيف الجديد وبيحافظ على أي حاجة أدخلتها.</p>' +
+              '<div class="btns"><button class="btn primary" id="btnSeedApply">تحديث البيانات الأولية</button></div>'
+            : '<p class="muted small">البيانات الأولية محدّثة.</p>') +
+        '</div>' +
         '<div class="card danger">' +
           '<h3>إعادة الضبط</h3>' +
           '<p class="muted small">ترجّع البيانات الأولية. بتتعمل نسخة احتياطية قبلها.</p>' +
@@ -418,7 +450,7 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.1.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.2.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
         '</div>' +
@@ -454,6 +486,10 @@ var UI = (function () {
         if (GISData.restoreBackup(b.dataset.restore)) { toast('تم الاستعادة'); render(); }
       });
     });
+    var bs = $('#btnSeedApply');
+    if (bs) bs.addEventListener('click', function () {
+      GISData.applySeed(); toast('تم تحديث البيانات الأولية'); render();
+    });
     $('#btnReset').addEventListener('click', function () {
       if (!confirm('إرجاع البيانات الأولية؟ هتتعمل نسخة احتياطية قبلها.')) return;
       GISData.resetToSeed(); toast('تم إرجاع البيانات الأولية'); render();
@@ -465,6 +501,7 @@ var UI = (function () {
   /* ---------------- router ---------------- */
   function render() {
     renderShell();
+    seedBar();
     if (state.tab === 'signals') renderSignals();
     else if (state.tab === 'trace') renderTrace();
     else if (state.tab === 'drawings') renderDrawings();

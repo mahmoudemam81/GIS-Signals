@@ -1,10 +1,22 @@
-/* أوفلاين بعد أول فتحة */
-var CACHE = 'gis500-v4';
+/* أوفلاين بعد أول فتحة — الملف ده بيتولّد تلقائيًا مع كل بناء */
+var CACHE = 'gis500-6279d7bc';
 var FILES = [
-  './', './index.html', './manifest.webmanifest',
-  './assets/styles.css', './assets/data.js', './assets/logic.js', './assets/ui.js',
-  './assets/img/sld-b03.png', './assets/img/sld-b01.png', './assets/img/sld-b06.png', './assets/img/page22.png', './assets/img/page06.png',
-  './icons/icon-192.png', './icons/icon-512.png'
+  './index.html',
+  './manifest.webmanifest',
+  './assets/data.js',
+  './assets/img/page06.png',
+  './assets/img/page07.png',
+  './assets/img/page08.png',
+  './assets/img/page09.png',
+  './assets/img/page22.png',
+  './assets/img/sld-b01.png',
+  './assets/img/sld-b03.png',
+  './assets/img/sld-b06.png',
+  './assets/logic.js',
+  './assets/styles.css',
+  './assets/ui.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
