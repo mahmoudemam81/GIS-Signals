@@ -1,9 +1,9 @@
 /* أوفلاين بعد أول فتحة */
-var CACHE = 'gis500-v3';
+var CACHE = 'gis500-v4';
 var FILES = [
   './', './index.html', './manifest.webmanifest',
   './assets/styles.css', './assets/data.js', './assets/logic.js', './assets/ui.js',
-  './assets/img/sld-b03.png', './assets/img/sld-b01.png', './assets/img/sld-b06.png', './assets/img/page22.png',
+  './assets/img/sld-b03.png', './assets/img/sld-b01.png', './assets/img/sld-b06.png', './assets/img/page22.png', './assets/img/page06.png',
   './icons/icon-192.png', './icons/icon-512.png'
 ];
 self.addEventListener('install', function (e) {
