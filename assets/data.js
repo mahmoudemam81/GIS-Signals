@@ -16,7 +16,7 @@ var GISData = (function () {
   var SCHEMA = {
     Cell:    { code: 'الكود', name: 'الاسم', type: 'النوع', voltage: 'الجهد', approvedDrawing: 'رسمة معتمدة', notes: 'ملاحظات' },
     Section: { code: 'الكود', name: 'الاسم', document: 'المستند', fromPage: 'من صفحة – إلى صفحة', toPage: 'إلى صفحة' },
-    Page:    { number: 'رقم الصفحة', title: 'العنوان', image: 'صورة الصفحة' },
+    Page:    { number: 'رقم الصفحة في الـPDF', sheet: 'رقم الشيت', doc: 'رقم المستند', ref: 'مرجع الشيت', title: 'العنوان', image: 'صورة الصفحة' },
     Signal:  { label: 'التسمية بالإنجليزي', arabic: 'الشرح', type: 'النوع', fromTerminal: 'من ترمينال (الشريط)', fromPin: 'من طرف', toTerminal: 'إلى ترمينال (الشريط)', toPin: 'إلى طرف', deviceRef: 'مرجع الجهاز', page: 'الصفحة' },
     Path:    { name: 'الاسم', startSignal: 'إشارة البداية' },
     Step:    { order: 'الترتيب', page: 'الصفحة', highlight: 'مكان التظليل', text: 'النص الإنجليزي', arabic: 'الشرح' }
@@ -54,15 +54,15 @@ var GISData = (function () {
           document: '', fromPage: null, toPage: null }
       ],
       pages: [
-        { id: 'P7', sectionId: 'R1-B03', number: 7,
+        { id: 'P7', sectionId: 'R1-B03', number: 7, sheet: 2, doc: '(4)G55072-A02307-S2306-A', ref: '=B03+R1 /NAM2',
           title: 'Processing circuits 7SS523 — =B03+R1 /NAM2', image: 'assets/img/page07.png' },
-        { id: 'P8', sectionId: 'R1-B03', number: 8,
+        { id: 'P8', sectionId: 'R1-B03', number: 8, sheet: 3, doc: '(4)G55072-A02307-S2306-A', ref: '=B03+R1 /NAM3',
           title: 'Processing circuits B.failur & synch-check 7VK611 — /NAM3', image: 'assets/img/page08.png' },
-        { id: 'P9', sectionId: 'R1-B03', number: 9,
+        { id: 'P9', sectionId: 'R1-B03', number: 9, sheet: 4, doc: '(4)G55072-A02307-S2306-A', ref: '=B03+R1 /NAM4',
           title: 'Processing circuits — =B03+R1 /NAM4', image: 'assets/img/page09.png' },
-        { id: 'P6', sectionId: 'R1-B03', number: 6,
+        { id: 'P6', sectionId: 'R1-B03', number: 6, sheet: 1, doc: '(4)G55072-A02307-S2306-A', ref: '=B03+R1 /NAM1',
           title: 'Alarm signals — =B03+R1 /NAM1', image: 'assets/img/page06.png' },
-        { id: 'P22', sectionId: 'LCC-B03', number: 22,
+        { id: 'P22', sectionId: 'LCC-B03', number: 22, sheet: 2, doc: '(3)E50115-A5733-S406-R', ref: '=B03 +S1',
           title: 'Interlocking conditions =B03.B', image: 'assets/img/page22.png' }
       ],
       signals: [

@@ -23,6 +23,12 @@ var UI = (function () {
   }
   function L(s) { return '<span class="ltr" dir="ltr">' + esc(s) + '</span>'; }
 
+  /* مستند المانيوال + رقم الشيت — في اتجاه LTR كامل عشان الأقواس ماتتقلبش */
+  function sheetHtml(d, n) {
+    var t = GISLogic.sheetLabel(d, n);
+    return t ? ('<span class="ltr" dir="ltr">' + esc(t) + '</span>') : '';
+  }
+
   var TABS = [
     { id: 'signals',  ar: 'الإشارات',       en: 'Signals' },
     { id: 'trace',    ar: 'تتبع المسار',    en: 'Path trace' },
@@ -37,8 +43,12 @@ var UI = (function () {
       return 'شروط التعشيق ' + L((c ? c.code : '') + '.B');
     }
     if (state.tab === 'trace') {
-      var sec = GISLogic.sectionOfPage(d, 22);
-      return 'صفحة 22 · ' + L(sec ? sec.code : 'LCC');
+      var pt = d.paths.filter(function (x) { return x.id === state.pathId; })[0] || d.paths[0];
+      var st = pt ? GISLogic.stepsOfPath(d, pt.id) : [];
+      var cur = st[state.stepIndex] || st[0];
+      var num = cur ? cur.page : 22;
+      var sec = GISLogic.sectionOfPage(d, num);
+      return sheetHtml(d, num) + ' · ' + L(sec ? sec.code : '');
     }
     if (state.tab === 'drawings') return 'الرسمة المعتمدة للخلية';
     return 'التخزين والنسخ الاحتياطي';
@@ -143,13 +153,22 @@ var UI = (function () {
       : '';
     var noCellData = !sigs.length
       ? '<div class="empty"><b>مفيش إشارات مسجّلة للخلية ' + esc(state.cellId) + '</b>' +
-        '<span>البيانات الأولية فيها LCC بصفحة 22 وإشاراتها للخلية B03. باقي الخلايا عندها الرسمة المعتمدة بس.</span></div>'
+        '<span>البيانات الأولية فيها شيت LCC وإشاراته للخلية B03. باقي الخلايا عندها الرسمة المعتمدة بس.</span></div>'
       : '';
 
-    var pageInfo = pages.length ? pages.map(function (p) {
-      var sc = GISLogic.sectionOfPage(d, p.number);
-      return 'ص ' + p.number + (sc ? ' ' + sc.code : '');
-    }).join(' · ') : 'مفيش صفحات مسجّلة';
+    /* فلتر الصفحات: مستند المانيوال + أرقام الشيتات المسجّلة منه */
+    var groups = {}, order = [];
+    pages.forEach(function (p) {
+      var k = p.doc || '—';
+      if (!groups[k]) { groups[k] = []; order.push(k); }
+      groups[k].push(p);
+    });
+    var pageInfo = pages.length ? order.map(function (k) {
+      var g = groups[k].slice().sort(function (a, b) { return (a.sheet || 0) - (b.sheet || 0); });
+      var nums = g.map(function (p) { return (p.sheet != null ? p.sheet : p.number); }).join('، ');
+      var sc = GISLogic.sectionOfPage(d, g[0].number);
+      return '<span class="pgl ltr" dir="ltr">' + esc(k) + ' · ' + (g.length > 1 ? ('Sheets ' + nums) : ('Sheet ' + nums)) + (sc ? ' · ' + sc.code : '') + '</span>';
+    }).join('') : '<span class="pgl">مفيش شيتات مسجّلة</span>';
 
     $('#view').innerHTML =
       '<div class="bar">' +
@@ -161,7 +180,7 @@ var UI = (function () {
         '<div class="filters">' + filters + '</div>' +
         '<div class="grow"></div>' +
         '<div class="meta"><span class="pill teal">' + L(shown.length + ' من ' + sigs.length + ' إشارة') + '</span>' +
-        '<span class="pill">' + esc(pageInfo) + '</span></div>' +
+        '<span class="pginfo">' + pageInfo + '</span></div>' +
       '</div>' +
       '<div class="thead">' +
         '<span>النوع</span><span>المرجع / الترمينال</span><span>التسمية بالإنجليزي</span><span>الشرح</span>' +
@@ -202,9 +221,10 @@ var UI = (function () {
 
   /* سطر الترمينالات تحت مرجع الجهاز: من ... → إلى ... */
   function termLine(s) {
+    var d = GISData.all();
     var a = GISLogic.termFull(s, 'from'), b = GISLogic.termFull(s, 'to');
     var t = (a || b) ? (' · ' + (a || '—') + ' → ' + (b || '—')) : '';
-    return '<i class="tm">' + L('ص ' + s.page) + esc(t) + '</i>';
+    return '<i class="tm" title="' + esc(GISLogic.pageKey(d, s.page)) + '">' + sheetHtml(d, s.page) + esc(t) + '</i>';
   }
 
   function bindTraceButtons() {
@@ -266,11 +286,11 @@ var UI = (function () {
           '</div>' +
           '<div class="viewer" id="viewer">' +
             '<div class="page" id="page" style="width:' + (state.zoom * 100) + '%">' +
-              '<img id="pageImg" src="' + esc(page.image) + '" alt="صفحة ' + page.number + '">' +
+              '<img id="pageImg" src="' + esc(page.image) + '" alt="' + esc(GISLogic.sheetLabel(d, page.number)) + '">' +
               '<div class="hl" id="hl" style="left:' + hs.left + ';top:' + hs.top + ';width:' + hs.width + ';height:' + hs.height + '"></div>' +
             '</div>' +
           '</div>' +
-          '<div class="vfoot"><span>صفحة ' + L(page.number) + ' من المانيوال</span>' +
+          '<div class="vfoot"><span>' + sheetHtml(d, page.number) + '</span>' +
             '<span class="ltr" dir="ltr">' + esc(page.title) + '</span></div>' +
         '</section>' +
       '</div>';
@@ -347,7 +367,7 @@ var UI = (function () {
           '<div class="kv"><span>ملاحظات</span><b>' + esc(cell.notes) + '</b></div>' +
           '<div class="sep"></div>' +
           '<div class="kv"><span>الأقسام</span><b>' + (secs.length ? secs.map(function (s) { return esc(s.code + ' — ' + s.name); }).join('<br>') : '—') + '</b></div>' +
-          '<div class="kv"><span>الصفحات</span><b>' + L(pages.length ? pages.map(function (p) { return p.number; }).join(', ') : '—') + '</b></div>' +
+          '<div class="kv"><span>الشيتات</span><b>' + (pages.length ? pages.map(function (p) { return sheetHtml(d, p.number); }).join('<br>') : '—') + '</b></div>' +
           '<div class="kv"><span>الإشارات</span><b>' + L(sigs.length) + '</b></div>' +
           (secs[0] ? '<div class="kv"><span>المستند</span><b class="ltr" dir="ltr">' + esc(secs[0].document) + '</b></div>' : '') +
         '</aside>' +
@@ -369,9 +389,10 @@ var UI = (function () {
     var d = GISData.all();
     var secRows = d.sections.map(function (s) {
       var cell = GISLogic.cellById(d, s.cellId);
-      var range = (s.fromPage && s.toPage)
-        ? ('صفحات <span class="ltr" dir="ltr">' + s.fromPage + '–' + s.toPage + '</span>')
-        : 'مفيش صفحات مسجّلة';
+      var pgs = (d.pages || []).filter(function (p) { return p.sectionId === s.id; });
+      var range = pgs.length
+        ? (L(s.document || '—') + ' · ' + pgs.length + ' شيت مسجّل')
+        : 'مفيش شيتات مسجّلة';
       var title = (s.name && s.name !== s.code) ? (s.code + ' — ' + s.name) : s.code;
       return '<div class="kv"><span>' + esc(title) + '</span><b>' + range + '</b></div>';
     }).join('');
@@ -381,7 +402,7 @@ var UI = (function () {
         return '<div class="lk"><span>' + esc(x.fromSection.code) + '</span><span>' + esc(x.toSection.code) + '</span>' +
           '<span class="ltr" dir="ltr">' + esc(x.terminal) + '</span>' +
           '<span class="ltr" dir="ltr">' + esc(x.fromSignal.label) + '</span>' +
-          '<span>' + L(x.fromPage + ' ↔ ' + x.toPage) + '</span></div>';
+          '<span>' + sheetHtml(d, x.fromPage) + ' ↔ ' + sheetHtml(d, x.toPage) + '</span></div>';
       }).join('')) :
       '<div class="muted small">مفيش وصلات مسجّلة — لسه الترمينالات (من/إلى) فاضية في كل الإشارات. الجدول هيتعبّى تلقائيًا لما تتحمّل باقي الأقسام بترمينالاتها.</div>';
 
@@ -400,7 +421,7 @@ var UI = (function () {
           '<div class="kv"><span>المكان</span><b>localStorage في المتصفح</b></div>' +
           '<div class="kv"><span>حجم البيانات</span><b>' + L((info.bytes / 1024).toFixed(1) + ' KB') + '</b></div>' +
           '<div class="kv"><span>آخر حفظ</span><b>' + L(info.updatedAt ? new Date(info.updatedAt).toLocaleString('en-GB') : '—') + '</b></div>' +
-          '<div class="kv"><span>العدد</span><b>' + L(c.cells + ' خلايا · ' + c.sections + ' أقسام · ' + c.pages + ' صفحات · ' + c.signals + ' إشارات · ' + c.paths + ' مسار · ' + c.steps + ' خطوات') + '</b></div>' +
+          '<div class="kv"><span>العدد</span><b>' + L(c.cells + ' خلايا · ' + c.sections + ' أقسام · ' + c.pages + ' شيتات · ' + c.signals + ' إشارات · ' + c.paths + ' مسار · ' + c.steps + ' خطوات') + '</b></div>' +
         '</div>' +
         '<div class="card">' +
           '<h3>تصدير واستيراد</h3>' +

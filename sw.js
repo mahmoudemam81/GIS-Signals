@@ -1,5 +1,5 @@
 /* أوفلاين بعد أول فتحة — الملف ده بيتولّد تلقائيًا مع كل بناء */
-var CACHE = 'gis500-6279d7bc';
+var CACHE = 'gis500-5d5a9358';
 var FILES = [
   './index.html',
   './manifest.webmanifest',

@@ -77,7 +77,10 @@ main{flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden}
 .fchip.active .fchip-ar{color:var(--c,var(--prim))}
 .fchip:hover{border-color:var(--primd)}
 
-.meta{display:flex; gap:8px; align-items:center}
+.meta{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+.pginfo{font-size:11px; line-height:1.7; color:var(--mut); background:var(--card); border:1px solid var(--bord); border-radius:10px; padding:4px 10px}
+.pginfo .pgl{display:block; white-space:nowrap}
+@media (max-width:640px){.pginfo .pgl{white-space:normal}}
 .pill{font-size:11px; padding:4px 10px; border-radius:20px; background:var(--card); border:1px solid var(--bord); color:var(--mut)}
 .pill.teal{background:var(--teal); border-color:var(--prim); color:var(--text)}
 .pill.ok{color:var(--ok); border-color:#2c5f4a}

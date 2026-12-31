@@ -103,6 +103,35 @@ var GISLogic = (function () {
   function sectionById(data, id) {
     return data.sections.filter(function (s) { return s.id === id; })[0] || null;
   }
+  /* ترقيم المانيوال نفسه: رقم المستند + رقم الشيت من تايتل بلوك الورقة */
+  function sheetLabel(data, pageNumber) {
+    var p = pageByNumber(data, pageNumber);
+    if (!p) return '';
+    if (p.sheet == null) return p.doc || '';
+    return (p.doc ? (p.doc + ' · ') : '') + 'Sheet ' + p.sheet;
+  }
+
+  /* الـ key الداخلي: مستند + شيت */
+  function pageKey(data, pageNumber) {
+    var p = pageByNumber(data, pageNumber);
+    if (!p) return '';
+    return (p.doc || '') + '|' + (p.sheet != null ? p.sheet : pageNumber);
+  }
+
+  function pageDoc(data, pageNumber) {
+    var p = pageByNumber(data, pageNumber);
+    return p ? (p.doc || '') : '';
+  }
+
+  /* نفس رقم الشيت متكرر جوه نفس القسم؟ */
+  function sheetDuplicated(data, pageNumber) {
+    var p = pageByNumber(data, pageNumber);
+    if (!p || p.sheet == null) return false;
+    return (data.pages || []).filter(function (x) {
+      return x.sectionId === p.sectionId && x.sheet === p.sheet;
+    }).length > 1;
+  }
+
   function sectionOfPage(data, pageNumber) {
     var p = pageByNumber(data, pageNumber);
     return p ? sectionById(data, p.sectionId) : null;
@@ -209,6 +238,7 @@ var GISLogic = (function () {
     cellById: cellById, sectionsOfCell: sectionsOfCell, pagesOfSection: pagesOfSection,
     pagesOfCell: pagesOfCell, signalsOfCell: signalsOfCell, signalsOfPage: signalsOfPage, pageByNumber: pageByNumber,
     sectionById: sectionById, sectionOfPage: sectionOfPage, links: links,
+    sheetLabel: sheetLabel, pageKey: pageKey, pageDoc: pageDoc, sheetDuplicated: sheetDuplicated,
     pathForSignal: pathForSignal, pathsOfCell: pathsOfCell, stepsOfPath: stepsOfPath, stepNeighbour: stepNeighbour,
     validateTerminal: validateTerminal, validatePin: validatePin, termFull: termFull, validateSignal: validateSignal, validationReport: validationReport,
     highlightStyle: highlightStyle
