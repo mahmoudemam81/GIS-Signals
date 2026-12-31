@@ -99,6 +99,50 @@ var GISLogic = (function () {
     return { index: i, step: steps[i] };
   }
 
+  /* ---------- ربط الأقسام بالترمينالات المشتركة ---------- */
+  function sectionById(data, id) {
+    return data.sections.filter(function (s) { return s.id === id; })[0] || null;
+  }
+  function sectionOfPage(data, pageNumber) {
+    var p = pageByNumber(data, pageNumber);
+    return p ? sectionById(data, p.sectionId) : null;
+  }
+  /* أي ترمينال (من/إلى) متكرر في قسمين مختلفين = وصلة بين القسمين */
+  function links(data) {
+    var map = {};
+    data.signals.forEach(function (s) {
+      [s.fromTerminal, s.toTerminal].forEach(function (t) {
+        t = String(t || '').trim();
+        if (!t) return;
+        var k = t.toUpperCase();
+        (map[k] = map[k] || []).push({ signal: s, terminal: t });
+      });
+    });
+    var out = [];
+    Object.keys(map).forEach(function (k) {
+      var bySec = {}, order = [];
+      map[k].forEach(function (it) {
+        var sec = sectionOfPage(data, it.signal.page);
+        if (!sec) return;
+        if (!bySec[sec.id]) { bySec[sec.id] = { sec: sec, items: [] }; order.push(sec.id); }
+        bySec[sec.id].items.push(it);
+      });
+      if (order.length < 2) return;
+      for (var i = 0; i < order.length; i++) {
+        for (var j = i + 1; j < order.length; j++) {
+          var A = bySec[order[i]], B = bySec[order[j]];
+          out.push({
+            terminal: A.items[0].terminal,
+            fromSection: A.sec, toSection: B.sec,
+            fromPage: A.items[0].signal.page, toPage: B.items[0].signal.page,
+            fromSignal: A.items[0].signal, toSignal: B.items[0].signal
+          });
+        }
+      }
+    });
+    return out;
+  }
+
   /* ---------- التحقق من الترمينالات ---------- */
   var TERM_RE = /^=[A-Z]{1,3}[0-9]{1,4}\+[A-Z0-9]{1,6}-[A-Z0-9]{1,6}$/;
 
@@ -139,6 +183,7 @@ var GISLogic = (function () {
     searchSignals: searchSignals, filterByType: filterByType, countByType: countByType, query: query,
     cellById: cellById, sectionsOfCell: sectionsOfCell, pagesOfSection: pagesOfSection,
     pagesOfCell: pagesOfCell, signalsOfCell: signalsOfCell, signalsOfPage: signalsOfPage, pageByNumber: pageByNumber,
+    sectionById: sectionById, sectionOfPage: sectionOfPage, links: links,
     pathForSignal: pathForSignal, pathsOfCell: pathsOfCell, stepsOfPath: stepsOfPath, stepNeighbour: stepNeighbour,
     validateTerminal: validateTerminal, validateSignal: validateSignal, validationReport: validationReport,
     highlightStyle: highlightStyle

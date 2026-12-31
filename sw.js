@@ -1,5 +1,5 @@
 /* أوفلاين بعد أول فتحة */
-var CACHE = 'gis500-v2';
+var CACHE = 'gis500-v3';
 var FILES = [
   './', './index.html', './manifest.webmanifest',
   './assets/styles.css', './assets/data.js', './assets/logic.js', './assets/ui.js',

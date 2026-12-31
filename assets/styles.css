@@ -235,3 +235,13 @@ main{flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden}
 ::-webkit-scrollbar{width:10px; height:10px}
 ::-webkit-scrollbar-thumb{background:#3A4A57; border-radius:6px}
 ::-webkit-scrollbar-track{background:#1B2127}
+
+/* ---------- الوصلات / Links ---------- */
+.lk-head,.lk{display:grid; grid-template-columns:62px 62px 1.1fr 1.6fr 92px; gap:8px; align-items:center; font-size:11.5px; padding:6px 8px; border-radius:6px}
+.lk-head{color:var(--mut); font-size:10.5px; border-bottom:1px solid var(--bord); border-radius:0; padding-bottom:4px}
+.lk{background:var(--alt); margin-top:4px}
+.lk span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+@media (max-width:520px){
+  .lk-head{display:none}
+  .lk{grid-template-columns:1fr 1fr; gap:4px 10px; font-size:11px}
+}

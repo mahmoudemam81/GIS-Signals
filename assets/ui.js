@@ -36,7 +36,10 @@ var UI = (function () {
       var c = GISLogic.cellById(d, state.cellId);
       return 'شروط التعشيق ' + L((c ? c.code : '') + '.B');
     }
-    if (state.tab === 'trace') return 'صفحة 22 · ' + L('LCC — B03+S1');
+    if (state.tab === 'trace') {
+      var sec = GISLogic.sectionOfPage(d, 22);
+      return 'صفحة 22 · ' + L(sec ? sec.code : 'LCC');
+    }
     if (state.tab === 'drawings') return 'الرسمة المعتمدة للخلية';
     return 'التخزين والنسخ الاحتياطي';
   }
@@ -122,7 +125,8 @@ var UI = (function () {
         '<span>البيانات الأولية فيها LCC بصفحة 22 وإشاراتها للخلية B03. باقي الخلايا عندها الرسمة المعتمدة بس.</span></div>'
       : '';
 
-    var pageInfo = pages.length ? ('LCC — B03+S1 · صفحة ' + pages[0].number) : 'مفيش صفحات مسجّلة';
+    var firstSec = pages.length ? GISLogic.sectionOfPage(d, pages[0].number) : null;
+    var pageInfo = pages.length ? ((firstSec ? firstSec.code + ' · ' : '') + 'صفحة ' + pages[0].number) : 'مفيش صفحات مسجّلة';
 
     $('#view').innerHTML =
       '<div class="bar">' +
@@ -331,6 +335,25 @@ var UI = (function () {
     var rep = GISLogic.validationReport(GISData.all());
     var bk = GISData.backups();
 
+    var d = GISData.all();
+    var secRows = d.sections.map(function (s) {
+      var cell = GISLogic.cellById(d, s.cellId);
+      var range = (s.fromPage && s.toPage)
+        ? ('صفحات <span class="ltr" dir="ltr">' + s.fromPage + '–' + s.toPage + '</span>')
+        : 'مفيش صفحات مسجّلة';
+      var title = (s.name && s.name !== s.code) ? (s.code + ' — ' + s.name) : s.code;
+      return '<div class="kv"><span>' + esc(title) + '</span><b>' + range + '</b></div>';
+    }).join('');
+    var lnk = GISLogic.links(d);
+    var linkRows = lnk.length ? ('<div class="lk-head"><span>من قسم</span><span>إلى قسم</span><span>الترمينال</span><span>الإشارة</span><span>الصفحتين</span></div>' +
+      lnk.map(function (x) {
+        return '<div class="lk"><span>' + esc(x.fromSection.code) + '</span><span>' + esc(x.toSection.code) + '</span>' +
+          '<span class="ltr" dir="ltr">' + esc(x.terminal) + '</span>' +
+          '<span class="ltr" dir="ltr">' + esc(x.fromSignal.label) + '</span>' +
+          '<span>' + L(x.fromPage + ' ↔ ' + x.toPage) + '</span></div>';
+      }).join('')) :
+      '<div class="muted small">مفيش وصلات مسجّلة — لسه الترمينالات (من/إلى) فاضية في كل الإشارات. الجدول هيتعبّى تلقائيًا لما تتحمّل باقي الأقسام بترمينالاتها.</div>';
+
     var bkRows = bk.length ? bk.map(function (b) {
       var t = new Date(b.ts);
       var s = ('0' + t.getDate()).slice(-2) + '/' + ('0' + (t.getMonth() + 1)).slice(-2) + ' ' +
@@ -363,6 +386,15 @@ var UI = (function () {
           '<div class="bk-list">' + bkRows + '</div>' +
         '</div>' +
         '<div class="card">' +
+          '<h3>الأقسام <i class="ltr" dir="ltr">Sections</i> — <span class="ltr" dir="ltr">=B03</span></h3>' +
+          secRows +
+        '</div>' +
+        '<div class="card">' +
+          '<h3>الوصلات <i class="ltr" dir="ltr">Links</i></h3>' +
+          '<p class="muted small">أي ترمينال (من/إلى) متكرر في قسمين مختلفين يبقى وصلة بينهم. الجدول بيتعبّى لوحده لما تتحمّل باقي الأقسام.</p>' +
+          linkRows +
+        '</div>' +
+        '<div class="card">' +
           '<h3>التحقق من الترمينالات</h3>' +
           '<div class="kv"><span>إجمالي الإشارات</span><b>' + L(rep.total) + '</b></div>' +
           '<div class="kv"><span>سليمة</span><b class="ok-t">' + L(rep.ok) + '</b></div>' +
@@ -377,7 +409,7 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.0.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.1.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
         '</div>' +
