@@ -369,7 +369,11 @@ var UI = (function () {
           '<div class="kv"><span>الأقسام</span><b>' + (secs.length ? secs.map(function (s) { return esc(s.code + ' — ' + s.name); }).join('<br>') : '—') + '</b></div>' +
           '<div class="kv"><span>الشيتات</span><b>' + (pages.length ? pages.map(function (p) { return sheetHtml(d, p.number); }).join('<br>') : '—') + '</b></div>' +
           '<div class="kv"><span>الإشارات</span><b>' + L(sigs.length) + '</b></div>' +
-          (secs[0] ? '<div class="kv"><span>المستند</span><b class="ltr" dir="ltr">' + esc(secs[0].document) + '</b></div>' : '') +
+          (function () {
+            var docs = [];
+            pages.forEach(function (p) { if (p.doc && docs.indexOf(p.doc) < 0) docs.push(p.doc); });
+            return docs.length ? ('<div class="kv"><span>المستند</span><b>' + docs.map(function (x) { return L(x); }).join('<br>') + '</b></div>') : '';
+          })() +
         '</aside>' +
       '</div>';
 
@@ -390,8 +394,11 @@ var UI = (function () {
     var secRows = d.sections.map(function (s) {
       var cell = GISLogic.cellById(d, s.cellId);
       var pgs = (d.pages || []).filter(function (p) { return p.sectionId === s.id; });
+      var docs = [];
+      pgs.forEach(function (p) { if (p.doc && docs.indexOf(p.doc) < 0) docs.push(p.doc); });
       var range = pgs.length
-        ? (L(s.document || '—') + ' · ' + pgs.length + ' شيت مسجّل')
+        ? (docs.map(function (x) { return L(x); }).join('<br>') +
+           '<div class="muted small">' + pgs.length + ' شيت مسجّل</div>')
         : 'مفيش شيتات مسجّلة';
       var title = (s.name && s.name !== s.code) ? (s.code + ' — ' + s.name) : s.code;
       return '<div class="kv"><span>' + esc(title) + '</span><b>' + range + '</b></div>';

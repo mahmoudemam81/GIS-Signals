@@ -45,9 +45,9 @@ var GISData = (function () {
       ],
       sections: [
         { id: 'R1-B03', cellId: 'B03', code: 'R1', name: 'MAIN 1',
-          document: '(4)G55072-A02307', fromPage: 3, toPage: 45 },
+          document: '(4)G55072-A02307-S2306-A', fromPage: 3, toPage: 45 },
         { id: 'R2-B03', cellId: 'B03', code: 'R2', name: 'MAIN 2',
-          document: '(4)G55072-A02307', fromPage: 47, toPage: 85 },
+          document: '', fromPage: 47, toPage: 85 },
         { id: 'LCC-B03', cellId: 'B03', code: 'LCC', name: 'LCC',
           document: '(3)E50115-A5733-S406-R', fromPage: 22, toPage: 22 },
         { id: 'BCP-B03', cellId: 'B03', code: 'BCP', name: 'BCP',
