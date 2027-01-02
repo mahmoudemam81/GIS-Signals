@@ -768,7 +768,7 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.3.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.4.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
           '<p class="muted small">لو النسخة اللي عندك قديمة، اضغط تحديث: بيمسح الكاش ويعيد التحميل من الشبكة.</p>' +
