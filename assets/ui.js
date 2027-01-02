@@ -758,9 +758,11 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.2.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.3.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
+          '<p class="muted small">لو النسخة اللي عندك قديمة، اضغط تحديث: بيمسح الكاش ويعيد التحميل من الشبكة.</p>' +
+          '<div class="btns"><button class="btn" id="btnUpdate">تحديث التطبيق</button></div>' +
         '</div>' +
       '</div>';
 
@@ -804,6 +806,19 @@ var UI = (function () {
     });
     var sw = $('#swState');
     if (sw) sw.textContent = ('serviceWorker' in navigator) ? (navigator.serviceWorker.controller ? 'شغّال ومخزّن' : 'مسجّل') : 'مش مدعوم';
+    var bu = $('#btnUpdate');
+    if (bu) bu.addEventListener('click', function () {
+      bu.disabled = true; bu.textContent = 'بيحدّث…';
+      var go = function () { location.reload(); };
+      var p = ('caches' in window) ? caches.keys().then(function (ks) {
+        return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+      }) : Promise.resolve();
+      p.then(function () {
+        return ('serviceWorker' in navigator) ? navigator.serviceWorker.getRegistrations() : [];
+      }).then(function (rs) {
+        return Promise.all((rs || []).map(function (r) { return r.unregister(); }));
+      }).then(go).catch(go);
+    });
   }
 
   /* ---------------- router ---------------- */
@@ -826,7 +841,25 @@ var UI = (function () {
     window.addEventListener('offline', statusBar);
     render();
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      var reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (reloading) return;
+        reloading = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        if (reg.update) { try { reg.update(); } catch (e) {} }
+        reg.addEventListener('updatefound', function () {
+          var nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', function () {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+        setInterval(function () { if (reg.update) { try { reg.update(); } catch (e) {} } }, 30 * 60 * 1000);
+      }).catch(function () {});
     }
   }
 

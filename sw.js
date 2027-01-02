@@ -1,5 +1,5 @@
 /* أوفلاين بعد أول فتحة — الملف ده بيتولّد تلقائيًا مع كل بناء */
-var CACHE = 'gis500-4f2e54ea';
+var CACHE = 'gis500-f9c4b76c';
 var FILES = [
   './assets/data.js',
   './assets/img/b01-r1-003.png',
@@ -841,8 +841,28 @@ self.addEventListener('activate', function (e) {
     return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
+self.addEventListener('message', function (e) {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+/* شبكة أولًا لصفحة التطبيق وملفات الكود — عشان التحديثات توصل؛ كاش أولًا للصور والـPDF */
+var NET_FIRST = /\.(html|js|css|webmanifest)$/i;
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  var url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return;
+  var nav = e.request.mode === 'navigate';
+  if (nav || NET_FIRST.test(url.pathname)) {
+    e.respondWith(
+      fetch(e.request).then(function (res) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+        return res;
+      }).catch(function () {
+        return caches.match(e.request).then(function (r) { return r || caches.match('./index.html'); });
+      })
+    );
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(function (r) {
       return r || fetch(e.request).then(function (res) {
