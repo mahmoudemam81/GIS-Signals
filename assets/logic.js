@@ -9,6 +9,19 @@ var GISLogic = (function () {
 
   var T = GISData.TYPES;
 
+  /* حالات التحقق: كامل / بدون ترمينال على الشيت / يحتاج تأكيد / صيغة غير معتمدة */
+  var STATES = [
+    { key: 'complete', ar: 'كامل', en: 'Complete', color: '#4FBF8B' },
+    { key: 'noterm', ar: 'بدون ترمينال', en: 'No terminal on sheet', color: '#7A8794' },
+    { key: 'confirm', ar: 'يحتاج تأكيد', en: 'Needs confirm', color: '#E0A24B' },
+    { key: 'format', ar: 'صيغة غير معتمدة', en: 'Odd format', color: '#E06B6B' },
+    { key: 'cross', ar: 'عابرة للأقسام', en: 'Cross-section', color: '#B486D4' }
+  ];
+  function stateMeta(k) {
+    for (var i = 0; i < STATES.length; i++) if (STATES[i].key === k) return STATES[i];
+    return STATES[0];
+  }
+
   function typeMeta(key) {
     for (var i = 0; i < T.length; i++) if (T[i].key === key) return T[i];
     return { key: key, ar: key, en: key, color: '#9FB0BE' };
@@ -40,11 +53,15 @@ var GISLogic = (function () {
   /* ---------- الفلترة بالنوع ---------- */
   function filterByType(signals, key) {
     if (!key || key === 'all') return signals.slice();
+    if (key === 'cross') return signals.filter(function (s) { return !!crossSection(GISData.all(), s); });
+    if (STATES.some(function (x) { return x.key === key && x.key !== 'cross'; })) return signals.filter(function (s) { return (s.vstate || 'complete') === key; });
     return signals.filter(function (s) { return s.type === key; });
   }
 
   function countByType(signals) {
     var out = { all: signals.length };
+    STATES.forEach(function (x) { out[x.key] = 0; });
+    signals.forEach(function (s) { var k = s.vstate || 'complete'; out[k] = (out[k] || 0) + 1; });
     T.forEach(function (t) { out[t.key] = 0; });
     signals.forEach(function (s) { out[s.type] = (out[s.type] || 0) + 1; });
     return out;
@@ -83,7 +100,11 @@ var GISLogic = (function () {
   }
 
   /* ---------- المسار ---------- */
-  function pathForSignal(data, signalLabel) {
+  function pathForSignal(data, signalLabel, signalId) {
+    if (signalId) {
+      var byId = data.paths.filter(function (p) { return p.id === 'PATH-' + signalId; })[0];
+      if (byId) return byId;
+    }
     return data.paths.filter(function (p) { return p.startSignal === signalLabel; })[0] || null;
   }
   function pathsOfCell(data, cellId) {
@@ -173,9 +194,9 @@ var GISLogic = (function () {
   }
 
   /* ---------- التحقق من الترمينالات ---------- */
-  var TERM_RE = /^=[A-Z]{1,3}[0-9]{1,4}\+[A-Z0-9]{1,6}-[A-Z0-9]{1,6}$/;
+  var TERM_RE = /^[=+\-\/A-Z0-9][A-Za-z0-9 .\/+=\-·,…()]{1,60}$/;
 
-  var PIN_RE = /^[0-9A-Z]{1,6}$/;
+  var PIN_RE = /^[0-9A-Za-z][0-9A-Za-z .·…+\-]{0,60}$/;
 
   function validateTerminal(term) {
     var t = String(term || '').trim();
@@ -215,15 +236,38 @@ var GISLogic = (function () {
   }
 
   function validationReport(data) {
-    var missing = 0, bad = 0, ok = 0;
+    var ids = { complete: [], noterm: [], confirm: [], format: [] };
     data.signals.forEach(function (s) {
-      var v = validateSignal(s);
-      if (v.ok) { ok++; return; }
-      var st = [v.from.strip.state, v.from.pin.state, v.to.strip.state, v.to.pin.state];
-      if (st.indexOf('bad') >= 0) bad++;
-      if (st.indexOf('missing') >= 0) missing++;
+      var k = s.vstate || 'complete';
+      (ids[k] || ids.complete).push(s.id);
     });
-    return { total: data.signals.length, ok: ok, missing: missing, bad: bad };
+    return { total: data.signals.length,
+             complete: ids.complete.length, noterm: ids.noterm.length,
+             confirm: ids.confirm.length, format: ids.format.length,
+             texts: (data.texts || []).length, ids: ids };
+  }
+
+  /* ---------- سطور نص الشيتات (مش إشارات) ---------- */
+  function textsOfCell(data, cellId) {
+    return (data.texts || []).filter(function (t) { return t.cellId === cellId; });
+  }
+  function textsOfPage(data, pageNumber) {
+    return (data.texts || []).filter(function (t) { return t.page === pageNumber; });
+  }
+  function searchTexts(texts, q) {
+    var nq = norm(q);
+    if (!nq) return texts.slice();
+    var words = nq.split(/\s+/).filter(Boolean);
+    return texts.filter(function (t) {
+      var hay = norm([t.label, t.arabic, t.page].join(' '));
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+  }
+  /* مصدر الإشارة: مستند + شيت + صفحة الـPDF */
+  function sourceOf(data, s) {
+    var p = pageByNumber(data, s.page);
+    return { doc: s.srcDoc || (p ? p.doc : '') || '', sheet: (s.srcSheet != null ? s.srcSheet : (p ? p.sheet : null)),
+             pdfPage: (s.srcPdf != null ? s.srcPdf : (p ? p.pdfPage || p.number : s.page)), pageNumber: s.page };
   }
 
   /* ---------- موضع التظليل ---------- */
@@ -232,8 +276,73 @@ var GISLogic = (function () {
     return { left: (h.x * 100) + '%', top: (h.y * 100) + '%', width: (h.w * 100) + '%', height: (h.h * 100) + '%' };
   }
 
+
+  /* ---------- ربط الأقسام ---------- */
+  function sectionOfSignal(data, s) {
+    return sectionOfPage(data, s.page);
+  }
+  /* الطرف التاني لو في قسم مختلف: {sec, terminal, pin} */
+  function crossSection(data, s) {
+    var own = sectionOfSignal(data, s);
+    if (!own) return null;
+    var ends = [
+      { t: s.fromTerminal, p: s.fromPin, side: 'from' },
+      { t: s.toTerminal, p: s.toPin, side: 'to' }
+    ];
+    for (var i = 0; i < ends.length; i++) {
+      var e = ends[i];
+      if (!e.t) continue;
+      var hit = null;
+      data.signals.forEach(function (o) {
+        if (hit || o.id === s.id) return;
+        var os = sectionOfSignal(data, o);
+        if (!os || os.id === own.id) return;
+        if ((o.fromTerminal && o.fromTerminal === e.t) || (o.toTerminal && o.toTerminal === e.t)) hit = { sec: os, other: o };
+      });
+      if (hit) return { sec: hit.sec, terminal: e.t, other: hit.other };
+    }
+    return null;
+  }
+  function crossSignals(data) {
+    return data.signals.filter(function (s) { return !!crossSection(data, s); });
+  }
+  function sharedCounts(data) {
+    var out = {};
+    data.sections.forEach(function (sec) { out[sec.id] = 0; });
+    data.signals.forEach(function (s) {
+      var own = sectionOfSignal(data, s);
+      if (!own) return;
+      var ends = [s.fromTerminal, s.toTerminal].filter(Boolean);
+      if (!ends.length) return;
+      var otherSecs = {};
+      data.signals.forEach(function (o) {
+        if (o.id === s.id) return;
+        var os = sectionOfSignal(data, o);
+        if (!os || os.id === own.id) return;
+        var oe = [o.fromTerminal, o.toTerminal].filter(Boolean);
+        for (var i = 0; i < ends.length; i++) if (oe.indexOf(ends[i]) >= 0) { otherSecs[os.id] = 1; break; }
+      });
+      if (Object.keys(otherSecs).length) out[own.id] = (out[own.id] || 0) + 1;
+    });
+    return out;
+  }
+  /* إحصاء قسم: إجمالي الشيتات في المدى + المفهرس فعلًا */
+  function sectionStats(data, sec) {
+    var pgs = pagesOfSection(data, sec.id);
+    var total = (sec.fromPage && sec.toPage) ? (sec.toPage - sec.fromPage + 1) : pgs.length;
+    return { indexed: pgs.length, total: Math.max(total, pgs.length), pages: pgs };
+  }
+  function textsOfSection(data, sectionId) {
+    var nums = {};
+    pagesOfSection(data, sectionId).forEach(function (p) { nums[p.number] = 1; });
+    return (data.texts || []).filter(function (t) { return nums[t.page]; });
+  }
+  function searchTextsAll(data, q) {
+    return searchTexts(data.texts || [], q);
+  }
+
   return {
-    typeMeta: typeMeta, norm: norm,
+    typeMeta: typeMeta, norm: norm, STATES: STATES, stateMeta: stateMeta,
     searchSignals: searchSignals, filterByType: filterByType, countByType: countByType, query: query,
     cellById: cellById, sectionsOfCell: sectionsOfCell, pagesOfSection: pagesOfSection,
     pagesOfCell: pagesOfCell, signalsOfCell: signalsOfCell, signalsOfPage: signalsOfPage, pageByNumber: pageByNumber,
@@ -241,6 +350,9 @@ var GISLogic = (function () {
     sheetLabel: sheetLabel, pageKey: pageKey, pageDoc: pageDoc, sheetDuplicated: sheetDuplicated,
     pathForSignal: pathForSignal, pathsOfCell: pathsOfCell, stepsOfPath: stepsOfPath, stepNeighbour: stepNeighbour,
     validateTerminal: validateTerminal, validatePin: validatePin, termFull: termFull, validateSignal: validateSignal, validationReport: validationReport,
-    highlightStyle: highlightStyle
+    highlightStyle: highlightStyle,
+    textsOfCell: textsOfCell, textsOfPage: textsOfPage, searchTexts: searchTexts, sourceOf: sourceOf,
+    sectionOfSignal: sectionOfSignal, crossSection: crossSection, crossSignals: crossSignals,
+    sharedCounts: sharedCounts, sectionStats: sectionStats, textsOfSection: textsOfSection, searchTextsAll: searchTextsAll
   };
 })();

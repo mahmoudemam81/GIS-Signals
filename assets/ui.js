@@ -6,7 +6,12 @@ var UI = (function () {
   'use strict';
 
   var state = {
-    tab: 'signals',
+    tab: 'home',
+    manualSec: null,
+    manualPage: null,
+    textsQ: '',
+    textsPage: null,
+    openSec: null,
     cellId: 'B03',
     q: '',
     type: 'all',
@@ -21,7 +26,14 @@ var UI = (function () {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function L(s) { return '<span class="ltr" dir="ltr">' + esc(s) + '</span>'; }
+  function localStamp(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 16).replace('T', ' ');
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function L(s) { return '<span class="ltr" dir="ltr">' + '\u200E' + esc(s) + '</span>'; }
 
   /* مستند المانيوال + رقم الشيت — في اتجاه LTR كامل عشان الأقواس ماتتقلبش */
   function sheetHtml(d, n) {
@@ -30,11 +42,31 @@ var UI = (function () {
   }
 
   var TABS = [
-    { id: 'signals',  ar: 'الإشارات',       en: 'Signals' },
-    { id: 'trace',    ar: 'تتبع المسار',    en: 'Path trace' },
+    { id: 'home',     ar: 'الرئيسية',        en: 'Home' },
+    { id: 'signals',  ar: 'الإشارات',        en: 'Signals' },
+    { id: 'manual',   ar: 'المانيوال',       en: 'Manual' },
+    { id: 'texts',    ar: 'بحث في الشيتات',  en: 'Sheet text' },
+    { id: 'trace',    ar: 'تتبع المسار',     en: 'Path trace' },
     { id: 'drawings', ar: 'الرسمة المعتمدة', en: 'Approved SLD' },
-    { id: 'settings', ar: 'الإعدادات',      en: 'Settings' }
+    { id: 'settings', ar: 'الإعدادات',       en: 'Settings' }
   ];
+  var SINGLE = false;   /* نسخة الملف الواحد: الـPDF مش مضموم */
+  /* PDF الأصلي لكل قسم (نسخة الفولدر) */
+  var PDFS = {
+    'R1-B03': 'assets/pdf/B03-r1-r2.pdf',
+    'R2-B03': 'assets/pdf/B03-r1-r2.pdf',
+    'LCC-B03': 'assets/pdf/B03-S1-lcc.pdf',
+    'BCP-B03': 'assets/pdf/B03-U1-bcp.pdf',
+    'R1-B01': 'assets/pdf/B01-r1-r2-r3.pdf',
+    'R2-B01': 'assets/pdf/B01-r1-r2-r3.pdf',
+    'R3-B01': 'assets/pdf/B01-r1-r2-r3.pdf',
+    'LCC-B01': 'assets/pdf/B01-U1-lcc.pdf',
+    'BCP-B01': 'assets/pdf/B01-S1-bcp.pdf',
+    'R1-B06': 'assets/pdf/B06-r1-r2.pdf',
+    'R2-B06': 'assets/pdf/B06-r1-r2.pdf',
+    'LCC-B06': 'assets/pdf/B06-S1-lcc.pdf',
+    'BCP-B06': 'assets/pdf/B06-U1-bcp.pdf'
+  };
 
   function subFor() {
     var d = GISData.all();
@@ -50,6 +82,21 @@ var UI = (function () {
       var sec = GISLogic.sectionOfPage(d, num);
       return sheetHtml(d, num) + ' · ' + L(sec ? sec.code : '');
     }
+    if (state.tab === 'home') {
+      var hc = GISLogic.cellById(d, state.cellId);
+      return 'صفحة البداية — خلايا وأقسام ' + L(hc ? hc.code : '');
+    }
+    if (state.tab === 'manual') {
+      var ms = GISLogic.sectionById(d, state.manualSec || 'R1-B03');
+      if (!ms) return 'المانيوال';
+      var mp = state.manualPage ? GISLogic.pageByNumber(d, state.manualPage) : null;
+      if (mp) {
+        return L(ms.code) + ' · ' + L(mp.doc || '') +
+          ' · ' + L('Sheet ' + (mp.sheet != null ? mp.sheet : mp.number));
+      }
+      return L(ms.code) + ' · ' + L(ms.document || '');
+    }
+    if (state.tab === 'texts') return 'بحث نصي في شيتات المانيوال';
     if (state.tab === 'drawings') return 'الرسمة المعتمدة للخلية';
     return 'التخزين والنسخ الاحتياطي';
   }
@@ -112,13 +159,30 @@ var UI = (function () {
   }
 
   /* ---------------- signals ---------------- */
+  function secCell(d, s) {
+    var sec = GISLogic.sectionOfSignal(d, s);
+    var cr = GISLogic.crossSection(d, s);
+    if (!cr) return '<span class="seccell"><b>' + esc(sec ? sec.code : '—') + '</b></span>';
+    var sm = GISLogic.stateMeta(s.vstate || 'complete');
+    var inferred = sm.key !== 'complete';
+    var why = inferred
+      ? ('مستنتج — مش مؤكد: الترمينال ' + cr.terminal + ' ليه إشارة مطابقة في ' + cr.sec.code +
+         '، لكن الإشارة دي حالتها «' + sm.ar + '» (' + sm.en + ').')
+      : ('مؤكد: الترمينال ' + cr.terminal + ' متطابق مع إشارة في ' + cr.sec.code + '.');
+    return '<span class="seccell"><b>' + esc(sec ? sec.code : '—') + '</b>' +
+      '<button class="xbadge' + (inferred ? ' inf' : '') + '" data-cross="' + esc(cr.other.id) + '" title="' + esc(why) + '">' +
+        '→ ' + esc(cr.sec.code) + (inferred ? '<i>مستنتج</i>' : '') + '</button></span>';
+  }
+
   function renderSignals() {
     var d = GISData.all();
     var all = GISData.all().signals;
     var cell = GISLogic.cellById(d, state.cellId);
     var sigs = GISLogic.signalsOfCell(d, state.cellId);
     var counts = GISLogic.countByType(sigs);
+    counts.cross = sigs.filter(function (x) { return !!GISLogic.crossSection(d, x); }).length;
     var shown = GISLogic.query(sigs, state.q, state.type);
+    if (state.type === 'cross') shown = GISLogic.searchSignals(sigs, state.q).filter(function (x) { return !!GISLogic.crossSection(d, x); });
     var pages = GISLogic.pagesOfCell(d, state.cellId);
 
     var chips = d.cells.map(function (c) {
@@ -126,7 +190,7 @@ var UI = (function () {
         L(c.code) + '<span class="cell-name">' + esc(c.name) + '</span></button>';
     }).join('');
 
-    var filters = [{ key: 'all', ar: 'الكل', en: 'All', color: '#17A2B8' }].concat(GISData.TYPES).map(function (t) {
+    var filters = [{ key: 'all', ar: 'الكل', en: 'All', color: '#17A2B8' }].concat(GISLogic.STATES).concat(GISData.TYPES).map(function (t) {
       var n = counts[t.key] || 0;
       var active = state.type === t.key;
       return '<button class="fchip' + (active ? ' active' : '') + '" data-type="' + t.key + '"' +
@@ -138,10 +202,13 @@ var UI = (function () {
 
     var rows = shown.map(function (s, i) {
       var tm = GISLogic.typeMeta(s.type);
-      var path = GISLogic.pathForSignal(d, s.label);
+      var sm = GISLogic.stateMeta(s.vstate || 'complete');
+      var path = GISLogic.pathForSignal(d, s.label, s.id);
       return '<div class="row' + (i % 2 ? ' alt' : '') + '" data-signal="' + esc(s.id) + '">' +
-        '<span class="badge" style="--c:' + tm.color + '"><b>' + tm.ar + '</b><i class="ltr" dir="ltr">' + tm.en + '</i></span>' +
-        '<span class="ref ltr" dir="ltr">' + esc(s.deviceRef) + termLine(s) + '</span>' +
+        '<span class="badge" style="--c:' + tm.color + '"><b>' + tm.ar + '</b><i class="ltr" dir="ltr">' + tm.en + '</i>' +
+          (sm.key !== 'complete' ? '<span class="cflag" style="--sc:' + sm.color + '" title="' + esc(s.confirmNote || sm.ar) + '">' + sm.ar + '</span>' : '') + '</span>' +
+        secCell(d, s) +
+        '<span class="ref" dir="ltr"><b class="dev ltr" dir="ltr">' + esc(s.deviceRef) + '</b>' + termLine(s) + '</span>' +
         '<span class="lbl ltr" dir="ltr">' + esc(s.label) + '</span>' +
         '<span class="ar">' + esc(s.arabic) + '</span>' +
         '<span class="act">' + (path ? '<button class="mini" data-trace="' + esc(s.id) + '">تتبع</button>' : '<span class="muted">—</span>') + '</span>' +
@@ -163,12 +230,15 @@ var UI = (function () {
       if (!groups[k]) { groups[k] = []; order.push(k); }
       groups[k].push(p);
     });
-    var pageInfo = pages.length ? order.map(function (k) {
-      var g = groups[k].slice().sort(function (a, b) { return (a.sheet || 0) - (b.sheet || 0); });
-      var nums = g.map(function (p) { return (p.sheet != null ? p.sheet : p.number); }).join('، ');
-      var sc = GISLogic.sectionOfPage(d, g[0].number);
-      return '<span class="pgl ltr" dir="ltr">' + esc(k) + ' · ' + (g.length > 1 ? ('Sheets ' + nums) : ('Sheet ' + nums)) + (sc ? ' · ' + sc.code : '') + '</span>';
-    }).join('') : '<span class="pgl">مفيش شيتات مسجّلة</span>';
+    var pageInfo = pages.length
+      ? '<details class="pginfo"><summary>' + L(order.length + ' مستند · ' + pages.length + ' شيت') + '</summary>' +
+        order.map(function (k) {
+          var g = groups[k].slice().sort(function (a, b) { return (a.sheet || 0) - (b.sheet || 0); });
+          var nums = g.map(function (p) { return (p.sheet != null ? p.sheet : p.number); }).join('، ');
+          var sc = GISLogic.sectionOfPage(d, g[0].number);
+          return '<span class="pgl ltr" dir="ltr">' + esc(k) + ' · ' + (g.length > 1 ? ('Sheets ' + nums) : ('Sheet ' + nums)) + (sc ? ' · ' + sc.code : '') + '</span>';
+        }).join('') + '</details>'
+      : '<span class="pginfo">مفيش شيتات مسجّلة</span>';
 
     $('#view').innerHTML =
       '<div class="bar">' +
@@ -182,8 +252,9 @@ var UI = (function () {
         '<div class="meta"><span class="pill teal">' + L(shown.length + ' من ' + sigs.length + ' إشارة') + '</span>' +
         '<span class="pginfo">' + pageInfo + '</span></div>' +
       '</div>' +
+      (state.type === 'cross' ? '<div class="cnote">الربط بالقسم التاني هنا <b>مستنتج</b> من تطابق الترمينال في الشيتات — مش مؤكد: كل الإشارات دي حالتها «بدون ترمينال على الشيت». البادج البنفسجي المنقّط معناه استنتاج — وقّف عليه تشوف سبب الاستنتاج.</div>' : '') +
       '<div class="thead">' +
-        '<span>النوع</span><span>المرجع / الترمينال</span><span>التسمية بالإنجليزي</span><span>الشرح</span>' +
+        '<span>النوع</span><span>القسم</span><span>المرجع / الترمينال</span><span>التسمية بالإنجليزي</span><span>الشرح</span>' +
         '<span class="th-act">المسار <i class="ltr" dir="ltr">Path</i></span>' +
       '</div>' +
       '<div class="rows" id="rows">' + (noCellData || rows || '') + empty + '</div>';
@@ -202,10 +273,13 @@ var UI = (function () {
       var rowsEl = $('#rows');
       rowsEl.innerHTML = shown2.map(function (s, i) {
         var tm = GISLogic.typeMeta(s.type);
-        var path = GISLogic.pathForSignal(GISData.all(), s.label);
+        var sm = GISLogic.stateMeta(s.vstate || 'complete');
+        var path = GISLogic.pathForSignal(GISData.all(), s.label, s.id);
         return '<div class="row' + (i % 2 ? ' alt' : '') + '" data-signal="' + esc(s.id) + '">' +
-          '<span class="badge" style="--c:' + tm.color + '"><b>' + tm.ar + '</b><i class="ltr" dir="ltr">' + tm.en + '</i></span>' +
-          '<span class="ref ltr" dir="ltr">' + esc(s.deviceRef) + termLine(s) + '</span>' +
+          '<span class="badge" style="--c:' + tm.color + '"><b>' + tm.ar + '</b><i class="ltr" dir="ltr">' + tm.en + '</i>' +
+          (sm.key !== 'complete' ? '<span class="cflag" style="--sc:' + sm.color + '" title="' + esc(s.confirmNote || sm.ar) + '">' + sm.ar + '</span>' : '') + '</span>' +
+          secCell(d, s) +
+        '<span class="ref" dir="ltr"><b class="dev ltr" dir="ltr">' + esc(s.deviceRef) + '</b>' + termLine(s) + '</span>' +
           '<span class="lbl ltr" dir="ltr">' + esc(s.label) + '</span>' +
           '<span class="ar">' + esc(s.arabic) + '</span>' +
           '<span class="act">' + (path ? '<button class="mini" data-trace="' + esc(s.id) + '">تتبع</button>' : '<span class="muted">—</span>') + '</span>' +
@@ -215,6 +289,7 @@ var UI = (function () {
       bindTraceButtons();
     });
     bindTraceButtons();
+    bindCrossButtons();
     /* مفيش focus تلقائي على خانة البحث — الكيبورد بيفتح بس لما المستخدم يدوس عليها */
     var v = q.value; q.value = ''; q.value = v;
   }
@@ -227,13 +302,22 @@ var UI = (function () {
     return '<i class="tm" title="' + esc(GISLogic.pageKey(d, s.page)) + '">' + sheetHtml(d, s.page) + esc(t) + '</i>';
   }
 
+  function bindCrossButtons() {
+    document.querySelectorAll('[data-cross]').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        state.pathId = 'PATH-' + b.dataset.cross; state.stepIndex = 0; state.tab = 'trace'; render();
+      });
+    });
+  }
+
   function bindTraceButtons() {
     document.querySelectorAll('[data-trace]').forEach(function (b) {
       b.addEventListener('click', function (ev) {
         ev.stopPropagation();
         var d = GISData.all();
         var s = d.signals.filter(function (x) { return x.id === b.dataset.trace; })[0];
-        var p = s ? GISLogic.pathForSignal(d, s.label) : null;
+        var p = s ? GISLogic.pathForSignal(d, s.label, s.id) : null;
         if (!p) { toast('مفيش مسار مسجّل للإشارة دي'); return; }
         state.pathId = p.id; state.stepIndex = 0; state.tab = 'trace'; render();
       });
@@ -259,6 +343,7 @@ var UI = (function () {
       return '<button class="step' + (hot ? ' hot' : '') + '" data-step="' + i + '">' +
         '<span class="num">' + (i + 1) + '</span>' +
         '<span class="step-body">' +
+          '<span class="step-sec">' + (function () { var sc = GISLogic.sectionOfPage(d, s.page); return sc ? esc(sc.code) : ''; })() + '</span>' +
           '<span class="step-ar">' + esc(s.arabic) + '</span>' +
           '<span class="step-en ltr" dir="ltr">' + esc(s.text) + '</span>' +
         '</span></button>';
@@ -338,6 +423,197 @@ var UI = (function () {
     v.scrollTop = Math.max(0, top);
     var vw = v.clientWidth, hw = h.offsetWidth;
     v.scrollLeft = Math.max(0, h.offsetLeft - (vw - hw) / 2);
+  }
+
+
+  /* ---------------- صفحة البداية ---------------- */
+  function cellMini(c) {
+    return '<img class="cmini" src="' + esc(c.approvedDrawing) + '" alt="' + esc(c.code) + '">';
+  }
+
+  function renderHome() {
+    var d = GISData.all();
+    var shared = GISLogic.sharedCounts(d);
+    var cells = d.cells.map(function (c) {
+      var secs = GISLogic.sectionsOfCell(d, c.id);
+      var active = c.id === state.cellId;
+      var status = secs.length ? L(secs.length + ' أقسام') : 'المانيوال لسه';
+      return '<button class="cellrow' + (active ? ' on' : '') + '" data-home-cell="' + c.id + '">' +
+        '<span class="crow-r">' + cellMini(c) + '</span>' +
+        '<span class="crow-t"><b class="ltr" dir="ltr">' + '\u200E' + esc(c.code) + '</b><i>' + esc(c.name) + '</i>' +
+          '<small>' + status + ' · ' + L(c.voltage) + '</small></span>' +
+        '</button>';
+    }).join('');
+
+    var cell = GISLogic.cellById(d, state.cellId);
+    var secs = GISLogic.sectionsOfCell(d, state.cellId);
+    var secRows = secs.map(function (sc) {
+      var st = GISLogic.sectionStats(d, sc);
+      var done = st.indexed >= st.total && st.indexed > 0;
+      var range = (sc.fromPage && sc.toPage) ? ('صفحات ' + sc.fromPage + ' – ' + sc.toPage) : '—';
+      return '<div class="secrow">' +
+        '<span class="sbadge">' + esc(sc.code) + '</span>' +
+        '<span class="sc-main"><b>' + esc(sc.name) + '</b>' +
+          '<i class="ltr" dir="ltr">' + esc(sc.document || '—') + '</i></span>' +
+        '<span class="sc-cell"><b>' + L(st.indexed + ' / ' + st.total) + '</b><i>شيت مفهرس / إجمالي</i></span>' +
+        '<span class="sc-cell"><b>' + L(range) + '</b><i>مدى الصفحات</i></span>' +
+        '<span class="sc-cell"><b>' + L(shared[sc.id] || 0) + '</b><i>إشارات مشتركة</i></span>' +
+        '<span class="sc-state ' + (done ? 'ok' : 'wait') + '">' + (done ? 'مفهرس' : 'لسه') + '</span>' +
+        '<button class="btn primary sm" data-open-sec="' + sc.id + '">افتح القسم</button>' +
+        '</div>';
+    }).join('') || '<div class="empty"><b>مفيش أقسام مسجّلة</b><span>الخلية دي عندها الرسمة المعتمدة بس.</span></div>';
+
+    $('#view').innerHTML =
+      '<div class="home">' +
+        '<aside class="home-cells">' +
+          '<div class="home-h">الخلايا <span class="cnt">' + L(d.cells.length) + '</span></div>' +
+          cells +
+          '<div class="home-note">B01 وB06 عليهم الرسمة المعتمدة بس — الأقسام تظهر لما المانيوال يتفهرس.</div>' +
+        '</aside>' +
+        '<section class="home-secs">' +
+          '<div class="home-h">أقسام الخلية <span class="cnt">' + L(cell ? cell.code : '') + '</span>' +
+            '<span class="home-sub">' + L(d.pages.length + ' شيت مفهرس في ' + d.sections.length + ' أقسام') + '</span></div>' +
+          '<div class="seclist">' + secRows + '</div>' +
+          '<div class="hsum">' +
+            '<div class="hs"><b>' + L(GISLogic.signalsOfCell(d, cell ? cell.id : '').length) + '</b><i>إشارة</i></div>' +
+            '<div class="hs"><b>' + L(GISLogic.pathsOfCell(d, cell ? cell.id : '').length) + '</b><i>مسار</i></div>' +
+            '<div class="hs"><b>' + L(GISLogic.pagesOfCell(d, cell ? cell.id : '').length) + '</b><i>شيت مفهرس</i></div>' +
+            '<div class="hs"><b>' + L(d.sections.filter(function (x) { return cell && x.cellId === cell.id; }).length) + '</b><i>قسم</i></div>' +
+            '<div class="hs hs-wide"><b class="ltr" dir="ltr">' + esc(localStamp(d.meta && d.meta.updatedAt)) + '</b><i>آخر تحديث للبيانات</i></div>' +
+          '</div>' +
+        '</section>' +
+        '<aside class="home-draw">' +
+          '<div class="home-h">الرسمة المعتمدة</div>' +
+          (cell ? '<img class="sld" src="' + esc(cell.approvedDrawing) + '" alt="' + esc(cell.code) + '">' : '') +
+          '<div class="cinfo">' +
+            '<div class="kv2"><span>الاسم</span><b>' + esc(cell ? cell.name : '') + '</b></div>' +
+            '<div class="kv2"><span>النوع</span><b>' + esc(cell ? cell.type : '') + '</b></div>' +
+            '<div class="kv2"><span>الجهد</span><b class="ltr" dir="ltr">' + esc(cell ? cell.voltage : '') + '</b></div>' +
+          '</div>' +
+        '</aside>' +
+      '</div>';
+
+    $('#view').querySelectorAll('[data-home-cell]').forEach(function (b) {
+      b.addEventListener('click', function () { state.cellId = b.dataset.homeCell; render(); });
+    });
+    $('#view').querySelectorAll('[data-open-sec]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.manualSec = b.dataset.openSec; state.manualPage = null; state.tab = 'manual'; render();
+      });
+    });
+  }
+
+  /* ---------------- المانيوال ---------------- */
+  function viewerHtml(d, pageNum, rect) {
+    var p = GISLogic.pageByNumber(d, pageNum);
+    if (!p) return '';
+    var st = rect ? { left: (rect.x * 100) + '%', top: (rect.y * 100) + '%', width: (rect.w * 100) + '%', height: (rect.h * 100) + '%' }
+                  : { left: '0', top: '0', width: '0', height: '0' };
+    return '<div class="viewer" id="viewer">' +
+        '<div class="page" id="page" style="width:' + (state.zoom * 100) + '%">' +
+          '<img id="pageImg" src="' + esc(p.image) + '" alt="' + esc(GISLogic.sheetLabel(d, p.number)) + '">' +
+          '<div class="hl' + (rect ? '' : ' off') + '" id="hl" style="left:' + st.left + ';top:' + st.top + ';width:' + st.width + ';height:' + st.height + '"></div>' +
+        '</div></div>' +
+      '<div class="vfoot"><span>' + sheetHtml(d, p.number) + '</span>' +
+        '<span class="ltr" dir="ltr">' + esc(p.title || '') + '</span></div>';
+  }
+
+  function viewerBar() {
+    return '<div class="vbar"><div class="nav"><span class="zk">التكبير</span><span class="zp" id="zoomPct">' + Math.round(state.zoom * 100) + '%</span>' +
+      '<button class="btn sq" id="zOut">−</button><button class="btn sq" id="zIn">+</button>' +
+      '<button class="btn" id="zReset">إعادة الضبط</button></div></div>';
+  }
+
+  function bindViewer() {
+    var zi = $('#zIn'), zo = $('#zOut'), zr = $('#zReset');
+    if (zi) zi.addEventListener('click', function () { setZoom(state.zoom + 0.25); });
+    if (zo) zo.addEventListener('click', function () { setZoom(state.zoom - 0.25); });
+    if (zr) zr.addEventListener('click', function () { setZoom(1.25); });
+    var pimg = $('#pageImg');
+    if (pimg) {
+      if (pimg.complete) requestAnimationFrame(centerHighlight);
+      else pimg.addEventListener('load', function () { requestAnimationFrame(centerHighlight); });
+    }
+    requestAnimationFrame(centerHighlight);
+  }
+
+  function renderManual() {
+    var d = GISData.all();
+    var secs = d.sections;
+    if (!state.manualSec) state.manualSec = secs.length ? secs[0].id : null;
+    var sec = GISLogic.sectionById(d, state.manualSec);
+    var pages = sec ? GISLogic.pagesOfSection(d, sec.id) : [];
+    var cur = state.manualPage ? GISLogic.pageByNumber(d, state.manualPage) : null;
+
+    var chips = secs.map(function (sc) {
+      var st = GISLogic.sectionStats(d, sc);
+      return '<button class="fchip' + (sc.id === state.manualSec ? ' active' : '') + '" data-man-sec="' + sc.id + '" style="--c:#2FB6C9">' +
+        '<span class="fchip-ar">' + esc(sc.code) + '</span><span class="fchip-n">' + L(st.indexed) + '</span></button>';
+    }).join('');
+
+    var rows = pages.map(function (p) {
+      return '<button class="prow' + (cur && cur.id === p.id ? ' on' : '') + '" data-man-page="' + p.number + '">' +
+        '<span class="psh">' + L('Sheet ' + (p.sheet != null ? p.sheet : p.number)) + '</span>' +
+        '<span class="pdoc ltr" dir="ltr">' + esc(p.doc || '') + '</span>' +
+        '<span class="ptitle">' + esc(p.title || '') + '</span></button>';
+    }).join('') || '<div class="empty"><b>مفيش شيتات مفهرسة للقسم ده</b></div>';
+
+    var pdf = sec ? PDFS[sec.id] : '';
+    var pdfBtn = SINGLE
+      ? '<span class="muted" title="نسخة الملف الواحد فيها الشيتات بس">الـPDF الأصلي في نسخة الفولدر</span>'
+      : (pdf
+        ? '<a class="btn" id="pdfBtn" href="' + esc(pdf) + '" target="_blank" rel="noopener">افتح الـPDF الأصلي</a>'
+        : '<span class="muted">مفيش PDF مسجّل للقسم</span>');
+
+    $('#view').innerHTML =
+      '<div class="bar sub"><div class="filters">' + chips + '</div><div class="grow"></div>' +
+        '<div class="meta">' + pdfBtn + '</div></div>' +
+      '<div class="manual">' +
+        '<aside class="man-list"><div class="home-h">شيتات القسم <span class="cnt">' + L(pages.length) + '</span></div>' +
+          '<div class="plist">' + rows + '</div></aside>' +
+        '<section class="man-view">' + (cur ? viewerBar() + viewerHtml(d, cur.number, null) : '<div class="empty big"><b>اختار شيت من القايمة</b><span>الشيت يفتح بحجمه الكامل مع التكبير.</span></div>') + '</section>' +
+      '</div>';
+
+    $('#view').querySelectorAll('[data-man-sec]').forEach(function (b) {
+      b.addEventListener('click', function () { state.manualSec = b.dataset.manSec; state.manualPage = null; render(); });
+    });
+    $('#view').querySelectorAll('[data-man-page]').forEach(function (b) {
+      b.addEventListener('click', function () { state.manualPage = parseInt(b.dataset.manPage, 10); render(); });
+    });
+    bindViewer();
+  }
+
+  /* ---------------- بحث في الشيتات ---------------- */
+  function renderTexts() {
+    var d = GISData.all();
+    var all = d.texts || [];
+    var shown = GISLogic.searchTextsAll(d, state.textsQ);
+    var cur = state.textsPage ? (all.filter(function (t) { return t.id === state.textsPage; })[0] || null) : null;
+
+    var rows = shown.slice(0, 300).map(function (t) {
+      return '<button class="trow' + (cur && cur.id === t.id ? ' on' : '') + '" data-text="' + t.id + '">' +
+        '<span class="tsh">' + sheetHtml(d, t.page) + '</span>' +
+        '<span class="tlbl ltr" dir="ltr">' + esc(t.label) + '</span>' +
+        '<span class="tar">' + esc(t.arabic) + '</span></button>';
+    }).join('') || '<div class="empty"><b>مفيش نص مطابق</b><span>جرّب كلمة تانية.</span></div>';
+
+    $('#view').innerHTML =
+      '<div class="bar sub"><div class="search"><span class="ico">⌕</span>' +
+        '<input id="tq" type="search" placeholder="ابحث في نصوص الشيتات" value="' + esc(state.textsQ) + '"></div>' +
+        '<div class="grow"></div><div class="meta">' +
+          (shown.length > 300 ? '<span class="muted">ظاهر أول ' + L(300) + ' — ضيّق البحث</span> ' : '') +
+          '<span class="pill teal">' + L(shown.length + ' من ' + all.length + ' سطر') + '</span></div></div>' +
+      '<div class="texts">' +
+        '<aside class="tlist">' + rows + '</aside>' +
+        '<section class="man-view">' + (cur ? viewerBar() + viewerHtml(d, cur.page, cur) : '<div class="empty big"><b>اختار سطر</b><span>يفتح على الشيت بتظليل على النص.</span></div>') + '</section>' +
+      '</div>';
+
+    var tq = $('#tq');
+    tq.addEventListener('input', function () { state.textsQ = tq.value; var v = tq.value; render(); var n = $('#tq'); if (n) { n.value = v; n.focus(); } });
+    $('#view').querySelectorAll('[data-text]').forEach(function (b) {
+      b.addEventListener('click', function () { state.textsPage = b.dataset.text; render(); });
+    });
+    bindViewer();
   }
 
   /* ---------------- drawings ---------------- */
@@ -428,7 +704,9 @@ var UI = (function () {
           '<div class="kv"><span>المكان</span><b>localStorage في المتصفح</b></div>' +
           '<div class="kv"><span>حجم البيانات</span><b>' + L((info.bytes / 1024).toFixed(1) + ' KB') + '</b></div>' +
           '<div class="kv"><span>آخر حفظ</span><b>' + L(info.updatedAt ? new Date(info.updatedAt).toLocaleString('en-GB') : '—') + '</b></div>' +
-          '<div class="kv"><span>العدد</span><b>' + L(c.cells + ' خلايا · ' + c.sections + ' أقسام · ' + c.pages + ' شيتات · ' + c.signals + ' إشارات · ' + c.paths + ' مسار · ' + c.steps + ' خطوات') + '</b></div>' +
+          '<div class="kv"><span>العدد</span><b>' + [ [c.cells,'خلايا'], [c.sections,'أقسام'], [c.pages,'شيتات'], [c.signals,'إشارات'], [c.paths,'مسار'], [c.steps,'خطوات'], [(d.texts||[]).length,'سطور نص'] ].map(function (x) {
+            return '<span class="kvseg"><b>' + L(x[0]) + '</b> ' + x[1] + '</span>';
+          }).join('<span class="kvdot">·</span>') + '</b></div>' +
         '</div>' +
         '<div class="card">' +
           '<h3>تصدير واستيراد</h3>' +
@@ -456,9 +734,11 @@ var UI = (function () {
         '<div class="card">' +
           '<h3>التحقق من الترمينالات</h3>' +
           '<div class="kv"><span>إجمالي الإشارات</span><b>' + L(rep.total) + '</b></div>' +
-          '<div class="kv"><span>سليمة</span><b class="ok-t">' + L(rep.ok) + '</b></div>' +
-          '<div class="kv"><span>ناقصة</span><b class="warn-t">' + L(rep.missing) + '</b></div>' +
-          '<div class="kv"><span>صيغة غلط</span><b class="bad-t">' + L(rep.bad) + '</b></div>' +
+          '<div class="kv"><span>كامل</span><b class="ok-t">' + L(rep.complete) + '</b></div>' +
+          '<div class="kv"><span>بدون ترمينال على الشيت</span><b>' + L(rep.noterm) + '</b></div>' +
+          '<div class="kv"><span>يحتاج تأكيد</span><b class="warn-t">' + L(rep.confirm) + '</b></div>' +
+          '<div class="kv"><span>صيغة غير معتمدة</span><b class="bad-t">' + L(rep.format) + '</b></div>' +
+          '<div class="kv"><span>سطور نص الشيتات (مش إشارات)</span><b>' + L(rep.texts || 0) + '</b></div>' +
           '<p class="muted small">القاعدة: الشريط بالشكل ' + L('=B03+R1-X321') + ' والطرف رقم، وبيتعرضوا مع بعض ' + L('=B03+R1-X321:6') + '. اسم الكابينة (/NAM4.1) يتحفظ في مرجع الجهاز.</p>' +
         '</div>' +
         '<div class="card">' +
@@ -530,7 +810,10 @@ var UI = (function () {
   function render() {
     renderShell();
     seedBar();
-    if (state.tab === 'signals') renderSignals();
+    if (state.tab === 'home') renderHome();
+    else if (state.tab === 'signals') renderSignals();
+    else if (state.tab === 'manual') renderManual();
+    else if (state.tab === 'texts') renderTexts();
     else if (state.tab === 'trace') renderTrace();
     else if (state.tab === 'drawings') renderDrawings();
     else renderSettings();
