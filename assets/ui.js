@@ -524,7 +524,7 @@ var UI = (function () {
                   : { left: '0', top: '0', width: '0', height: '0' };
     return '<div class="viewer" id="viewer">' +
         '<div class="page" id="page" style="width:' + (state.zoom * 100) + '%">' +
-          '<img id="pageImg" src="' + esc(p.image) + '" alt="' + esc(GISLogic.sheetLabel(d, p.number)) + '">' +
+          '<img id="pageImg" draggable="false" src="' + esc(p.image) + '" alt="' + esc(GISLogic.sheetLabel(d, p.number)) + '">' +
           '<div class="hl' + (rect ? '' : ' off') + '" id="hl" style="left:' + st.left + ';top:' + st.top + ';width:' + st.width + ';height:' + st.height + '"></div>' +
         '</div></div>' +
       '<div class="vfoot"><span>' + sheetHtml(d, p.number) + '</span>' +
@@ -552,81 +552,100 @@ var UI = (function () {
   }
 
 
-  /* ---------- تكبير الإصبعين + تحريك بإصبع + دبل تاف ---------- */
+  /* ---------- تكبير الإصبعين + تحريك بإصبع + دبل تاف (touch events) ---------- */
   function bindPinch() {
     var v = $('#viewer');
     if (!v || v.dataset.pinch === '1') return;
     v.dataset.pinch = '1';
-    var pts = {}, startDist = 0, startZoom = 1, startMid = null, startScroll = null, panFrom = null;
+    var pinch = null;        /* {d0, z0, mid0, sl0, st0} */
+    var pan = null;          /* {x, y, sl, st} */
     var lastTap = 0, lastTapXY = null;
 
-    function pos(e) { var r = v.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-    function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy) || 1; }
-    function mid(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
-    function n() { return Object.keys(pts).length; }
+    function local(t) { var r = v.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top }; }
+    function dist2(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy) || 1; }
+    function mid2(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
 
-    v.addEventListener('pointerdown', function (e) {
+    function onStart(e) {
       if (e.target.closest && e.target.closest('.vbar')) return;
-      pts[e.pointerId] = pos(e);
-      if (n() === 2) {
-        var ids = Object.keys(pts);
-        startDist = dist(pts[ids[0]], pts[ids[1]]);
-        startZoom = state.zoom;
-        startMid = mid(pts[ids[0]], pts[ids[1]]);
-        startScroll = { left: v.scrollLeft, top: v.scrollTop };
-        panFrom = null;
-      } else if (n() === 1) {
-        panFrom = { x: pts[e.pointerId].x, y: pts[e.pointerId].y, left: v.scrollLeft, top: v.scrollTop };
-      }
-      try { v.setPointerCapture(e.pointerId); } catch (err) {}
-    }, { passive: true });
-
-    v.addEventListener('pointermove', function (e) {
-      if (!pts[e.pointerId]) return;
-      pts[e.pointerId] = pos(e);
-      if (n() >= 2 && startDist) {
-        e.preventDefault();
-        var ids = Object.keys(pts);
-        var d = dist(pts[ids[0]], pts[ids[1]]);
-        var z = Math.min(ZMAX, Math.max(ZMIN, startZoom * (d / startDist)));
-        setZoom(z, true);
-        var m = mid(pts[ids[0]], pts[ids[1]]);
-        var ratio = state.zoom / startZoom;
-        v.scrollLeft = (startScroll.left + startMid.x) * ratio - m.x;
-        v.scrollTop = (startScroll.top + startMid.y) * ratio - m.y;
-      } else if (n() === 1 && panFrom && state.zoom > 1.001) {
-        e.preventDefault();
-        var p0 = pts[e.pointerId];
-        v.scrollLeft = panFrom.left - (p0.x - panFrom.x);
-        v.scrollTop = panFrom.top - (p0.y - panFrom.y);
-      }
-    }, { passive: false });
-
-    function up(e) {
-      var was = n();
-      delete pts[e.pointerId];
-      if (was <= 2) { startDist = 0; startMid = null; }
-      if (n() === 0) panFrom = null;
-      if (n() === 1) { var id = Object.keys(pts)[0]; panFrom = { x: pts[id].x, y: pts[id].y, left: v.scrollLeft, top: v.scrollTop }; }
-      /* دبل تاف: 100% <-> 200% */
-      if (was === 1) {
-        var now = Date.now(), p = pos(e);
-        if (lastTap && now - lastTap < 320 && lastTapXY && Math.abs(p.x - lastTapXY.x) < 30 && Math.abs(p.y - lastTapXY.y) < 30) {
-          setZoom(state.zoom > 1.001 ? 1 : 2, true);
-          if (state.zoom > 1.001) {
-            v.scrollLeft = p.x * state.zoom - v.clientWidth / 2;
-            v.scrollTop = p.y * state.zoom - v.clientHeight / 2;
-          }
-          lastTap = 0; lastTapXY = null;
-          return;
-        }
-        lastTap = now; lastTapXY = p;
+      if (e.touches.length >= 2) {
+        var a = local(e.touches[0]), b = local(e.touches[1]);
+        pinch = { d0: dist2(a, b), z0: state.zoom, mid0: mid2(a, b), sl0: v.scrollLeft, st0: v.scrollTop };
+        pan = null;
+        v.classList.add('gesturing');
+      } else if (e.touches.length === 1) {
+        var p = local(e.touches[0]);
+        pan = { x: p.x, y: p.y, sl: v.scrollLeft, st: v.scrollTop };
       }
     }
-    v.addEventListener('pointerup', up, { passive: true });
-    v.addEventListener('pointercancel', up, { passive: true });
-    /* منع سكرول الصفحة وقت ما إصبعين على العارض */
-    v.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length >= 2) e.preventDefault(); }, { passive: false });
+
+    function onMove(e) {
+      if (e.touches.length >= 2 && pinch) {
+        e.preventDefault();
+        var a = local(e.touches[0]), b = local(e.touches[1]);
+        var d = dist2(a, b), m = mid2(a, b);
+        var z = Math.min(ZMAX, Math.max(ZMIN, pinch.z0 * (d / pinch.d0)));
+        setZoom(z, true);
+        var ratio = state.zoom / pinch.z0;
+        v.scrollLeft = (pinch.sl0 + pinch.mid0.x) * ratio - m.x;
+        v.scrollTop = (pinch.st0 + pinch.mid0.y) * ratio - m.y;
+      } else if (e.touches.length === 1 && pan) {
+        e.preventDefault();
+        var p = local(e.touches[0]);
+        if (state.zoom > 1.001) {
+          v.scrollLeft = pan.sl - (p.x - pan.x);
+          v.scrollTop = pan.st - (p.y - pan.y);
+        } else {
+          /* الشيت مش مكبّر: سحب الصفحة نفسها بإصبع واحد فوق العارض */
+          window.scrollBy(0, pan.y - p.y);
+        }
+      }
+    }
+
+    function onEnd(e) {
+      if (e.touches.length === 0) {
+        var wasPinch = !!pinch;
+        pinch = null; pan = null;
+        v.classList.remove('gesturing');
+        if (!wasPinch && e.changedTouches && e.changedTouches.length === 1) {
+          var p = local(e.changedTouches[0]);
+          var now = Date.now();
+          if (lastTap && now - lastTap < 320 && lastTapXY && Math.abs(p.x - lastTapXY.x) < 32 && Math.abs(p.y - lastTapXY.y) < 32) {
+            var zoomIn = state.zoom <= 1.001;
+            setZoom(zoomIn ? 2 : 1, true);
+            if (zoomIn) {
+              v.scrollLeft = p.x * state.zoom - v.clientWidth / 2;
+              v.scrollTop = p.y * state.zoom - v.clientHeight / 2;
+            } else { v.scrollLeft = 0; v.scrollTop = 0; }
+            lastTap = 0; lastTapXY = null;
+            return;
+          }
+          lastTap = now; lastTapXY = p;
+        }
+      } else if (e.touches.length === 1) {
+        pinch = null;
+        var q = local(e.touches[0]);
+        pan = { x: q.x, y: q.y, sl: v.scrollLeft, st: v.scrollTop };
+      }
+    }
+
+    v.addEventListener('touchstart', onStart, { passive: false });
+    v.addEventListener('touchmove', onMove, { passive: false });
+    v.addEventListener('touchend', onEnd, { passive: false });
+    v.addEventListener('touchcancel', onEnd, { passive: false });
+    /* ماوس/تراك باد للتحريك بعد التكبير */
+    var mpan = null;
+    v.addEventListener('mousedown', function (e) {
+      if (state.zoom <= 1.001) return;
+      mpan = { x: e.clientX, y: e.clientY, sl: v.scrollLeft, st: v.scrollTop };
+      v.classList.add('gesturing');
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!mpan) return;
+      v.scrollLeft = mpan.sl - (e.clientX - mpan.x);
+      v.scrollTop = mpan.st - (e.clientY - mpan.y);
+    });
+    window.addEventListener('mouseup', function () { mpan = null; v.classList.remove('gesturing'); });
   }
 
   function renderManual() {
@@ -852,7 +871,7 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.6.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.7.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
           '<p class="muted small">لو النسخة اللي عندك قديمة، اضغط تحديث: بيمسح الكاش ويعيد التحميل من الشبكة.</p>' +
