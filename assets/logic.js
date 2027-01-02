@@ -95,8 +95,18 @@ var GISLogic = (function () {
   function signalsOfPage(data, pageNumber) {
     return data.signals.filter(function (s) { return s.page === pageNumber; });
   }
+  var __idxData = null, __idxPages = null, __idxSections = null;
+  function idxOf(data) {
+    if (__idxData === data && __idxPages) return data;
+    var pm = new Map(), sm = new Map();
+    (data.pages || []).forEach(function (p) { if (!pm.has(p.number)) pm.set(p.number, p); });
+    (data.sections || []).forEach(function (s) { if (!sm.has(s.id)) sm.set(s.id, s); });
+    __idxData = data; __idxPages = pm; __idxSections = sm;
+    return data;
+  }
   function pageByNumber(data, n) {
-    return data.pages.filter(function (p) { return p.number === n; })[0] || null;
+    idxOf(data);
+    return __idxPages.get(n) || null;
   }
 
   /* ---------- المسار ---------- */
@@ -122,7 +132,8 @@ var GISLogic = (function () {
 
   /* ---------- ربط الأقسام بالترمينالات المشتركة ---------- */
   function sectionById(data, id) {
-    return data.sections.filter(function (s) { return s.id === id; })[0] || null;
+    idxOf(data);
+    return __idxSections.get(id) || null;
   }
   /* ترقيم المانيوال نفسه: رقم المستند + رقم الشيت من تايتل بلوك الورقة */
   function sheetLabel(data, pageNumber) {
@@ -282,47 +293,78 @@ var GISLogic = (function () {
     return sectionOfPage(data, s.page);
   }
   /* الطرف التاني لو في قسم مختلف: {sec, terminal, pin} */
+  function tkey(v) { return (typeof v) + ':' + v; }
+  var __cxData = null, __cxIdx = null, __cxMemo = null;
+  function cxIdxOf(data) {
+    if (__cxData === data && __cxIdx) return;
+    var idx = {};
+    data.signals.forEach(function (o) {
+      var os = sectionOfSignal(data, o);
+      var a = o.fromTerminal, b = o.toTerminal;
+      if (a) { var k = tkey(a); (idx[k] = idx[k] || []).push({ s: o, sec: os }); }
+      if (b && b !== a) { var k2 = tkey(b); (idx[k2] = idx[k2] || []).push({ s: o, sec: os }); }
+    });
+    __cxData = data; __cxIdx = idx; __cxMemo = {};
+  }
   function crossSection(data, s) {
+    /* نفس نتيجة النسخة القديمة (أول إشارة مطابقة بترتيب data.signals) بفهرس طرف->إشارات */
+    cxIdxOf(data);
+    if (Object.prototype.hasOwnProperty.call(__cxMemo, s.id)) return __cxMemo[s.id];
     var own = sectionOfSignal(data, s);
-    if (!own) return null;
-    var ends = [
-      { t: s.fromTerminal, p: s.fromPin, side: 'from' },
-      { t: s.toTerminal, p: s.toPin, side: 'to' }
-    ];
-    for (var i = 0; i < ends.length; i++) {
-      var e = ends[i];
-      if (!e.t) continue;
-      var hit = null;
-      data.signals.forEach(function (o) {
-        if (hit || o.id === s.id) return;
-        var os = sectionOfSignal(data, o);
-        if (!os || os.id === own.id) return;
-        if ((o.fromTerminal && o.fromTerminal === e.t) || (o.toTerminal && o.toTerminal === e.t)) hit = { sec: os, other: o };
-      });
-      if (hit) return { sec: hit.sec, terminal: e.t, other: hit.other };
+    var res = null;
+    if (own) {
+      var ends = [
+        { t: s.fromTerminal, p: s.fromPin, side: 'from' },
+        { t: s.toTerminal, p: s.toPin, side: 'to' }
+      ];
+      for (var i = 0; i < ends.length && !res; i++) {
+        var e = ends[i];
+        if (!e.t) continue;
+        var list = __cxIdx[tkey(e.t)];
+        if (!list) continue;
+        for (var j = 0; j < list.length; j++) {
+          var it = list[j];
+          if (it.s.id === s.id) continue;
+          if (!it.sec || it.sec.id === own.id) continue;
+          res = { sec: it.sec, terminal: e.t, other: it.s };
+          break;
+        }
+      }
     }
-    return null;
+    __cxMemo[s.id] = res;
+    return res;
   }
   function crossSignals(data) {
     return data.signals.filter(function (s) { return !!crossSection(data, s); });
   }
   function sharedCounts(data) {
+    /* نفس نتيجة النسخة القديمة (مقارنة حرفية بنفس القيمة والنوع) لكن بممرين O(n)
+       بدل 6422 x 6422 نداء على pageByNumber. */
     var out = {};
     data.sections.forEach(function (sec) { out[sec.id] = 0; });
+    var keyOf = function (v) { return (typeof v) + ':' + v; };
+    var idx = {};
+    data.signals.forEach(function (o) {
+      var os = sectionOfSignal(data, o);
+      if (!os) return;
+      var oe = [o.fromTerminal, o.toTerminal].filter(Boolean);
+      for (var i = 0; i < oe.length; i++) {
+        var k = keyOf(oe[i]);
+        (idx[k] = idx[k] || {})[os.id] = 1;
+      }
+    });
     data.signals.forEach(function (s) {
       var own = sectionOfSignal(data, s);
       if (!own) return;
       var ends = [s.fromTerminal, s.toTerminal].filter(Boolean);
       if (!ends.length) return;
-      var otherSecs = {};
-      data.signals.forEach(function (o) {
-        if (o.id === s.id) return;
-        var os = sectionOfSignal(data, o);
-        if (!os || os.id === own.id) return;
-        var oe = [o.fromTerminal, o.toTerminal].filter(Boolean);
-        for (var i = 0; i < ends.length; i++) if (oe.indexOf(ends[i]) >= 0) { otherSecs[os.id] = 1; break; }
-      });
-      if (Object.keys(otherSecs).length) out[own.id] = (out[own.id] || 0) + 1;
+      var hit = false;
+      for (var i = 0; i < ends.length && !hit; i++) {
+        var m = idx[keyOf(ends[i])];
+        if (!m) continue;
+        for (var sid in m) { if (sid !== own.id) { hit = true; break; } }
+      }
+      if (hit) out[own.id] = (out[own.id] || 0) + 1;
     });
     return out;
   }

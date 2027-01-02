@@ -145747,10 +145747,10 @@ var GISData = (function () {
     if (db) return db;
     var raw = null;
     try { raw = localStorage.getItem(KEY); } catch (e) { raw = null; }
-    if (!raw) { db = seed(); save(); return db; }
+    if (!raw) { db = seed(); return db; }
     var parsed = null;
     try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
-    if (!parsed) { db = seed(); save(); return db; }
+    if (!parsed) { db = seed(); return db; }
 
     var stored = (typeof parsed.seedVersion === 'number') ? parsed.seedVersion : 0;
     var touched = (parsed.userTouched === true);
@@ -145760,7 +145760,6 @@ var GISData = (function () {
       var created = (parsed.meta || {}).createdAt || new Date().toISOString();
       db = seed();
       db.meta = { createdAt: created, updatedAt: new Date().toISOString() };
-      save();
       seedEvent = { kind: 'updated', from: stored, to: SEED_VERSION };
       return db;
     }

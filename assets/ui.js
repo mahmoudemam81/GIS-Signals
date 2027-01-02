@@ -200,7 +200,8 @@ var UI = (function () {
         '<span class="fchip-en ltr" dir="ltr">' + t.en + '</span></button>';
     }).join('');
 
-    var rows = shown.map(function (s, i) {
+    var SIG_LIMIT = state.sigLimit || 200;
+    var rows = shown.slice(0, SIG_LIMIT).map(function (s, i) {
       var tm = GISLogic.typeMeta(s.type);
       var sm = GISLogic.stateMeta(s.vstate || 'complete');
       var path = GISLogic.pathForSignal(d, s.label, s.id);
@@ -257,13 +258,22 @@ var UI = (function () {
         '<span>النوع</span><span>القسم</span><span>المرجع / الترمينال</span><span>التسمية بالإنجليزي</span><span>الشرح</span>' +
         '<span class="th-act">المسار <i class="ltr" dir="ltr">Path</i></span>' +
       '</div>' +
-      '<div class="rows" id="rows">' + (noCellData || rows || '') + empty + '</div>';
+      '<div class="rows" id="rows">' + (noCellData || rows || '') + empty + '</div>' +
+      (shown.length > SIG_LIMIT
+        ? '<div class="bar sub"><div class="grow"></div><button class="btn" id="btnMore">عرض ' +
+          L(Math.min(200, shown.length - SIG_LIMIT)) + ' كمان (' + L(shown.length - SIG_LIMIT) + ' متبقي)</button></div>'
+        : '');
 
     $('#view').querySelectorAll('.cell-chip').forEach(function (b) {
-      b.addEventListener('click', function () { state.cellId = b.dataset.cell; state.type = 'all'; render(); });
+      b.addEventListener('click', function () { state.cellId = b.dataset.cell; state.type = 'all'; state.sigLimit = 200; render(); });
     });
     $('#view').querySelectorAll('.fchip').forEach(function (b) {
-      b.addEventListener('click', function () { state.type = b.dataset.type; render(); });
+      b.addEventListener('click', function () { state.type = b.dataset.type; state.sigLimit = 200; render(); });
+    });
+    var bm = $('#btnMore');
+    if (bm) bm.addEventListener('click', function () {
+      state.sigLimit = (state.sigLimit || 200) + 200;
+      render();
     });
     var q = $('#q');
     q.addEventListener('input', function () {
@@ -841,25 +851,39 @@ var UI = (function () {
     window.addEventListener('offline', statusBar);
     render();
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
-      var reloading = false;
+      var loadedAt = Date.now();
+      var reloadKey = 'gis500.swReloaded';
+      var reloaded = false;
+      try { reloaded = sessionStorage.getItem(reloadKey) === '1'; } catch (e) {}
       navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (reloading) return;
-        reloading = true;
+        if (reloaded) return;                       /* مرة واحدة في الجلسة */
+        if (Date.now() - loadedAt < 60000) return;  /* مش بنعمل reload لصفحة لسه فاتحة */
+        reloaded = true;
+        try { sessionStorage.setItem(reloadKey, '1'); } catch (e) {}
         location.reload();
       });
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
-        if (reg.update) { try { reg.update(); } catch (e) {} }
-        reg.addEventListener('updatefound', function () {
-          var nw = reg.installing;
-          if (!nw) return;
-          nw.addEventListener('statechange', function () {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              nw.postMessage({ type: 'SKIP_WAITING' });
-            }
+      var boot = function () {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                try { sessionStorage.removeItem(reloadKey); } catch (e) {}
+                nw.postMessage({ type: 'SKIP_WAITING' });
+              }
+            });
           });
-        });
-        setInterval(function () { if (reg.update) { try { reg.update(); } catch (e) {} } }, 30 * 60 * 1000);
-      }).catch(function () {});
+          setInterval(function () { if (reg.update) { try { reg.update(); } catch (e) {} } }, 30 * 60 * 1000);
+        }).catch(function () {});
+      };
+      /* التسجيل بعد ما الصفحة تبقى تفاعلية — مش أثناء أول رسم */
+      var after = function () {
+        if (window.requestIdleCallback) requestIdleCallback(boot, { timeout: 4000 });
+        else setTimeout(boot, 1200);
+      };
+      if (document.readyState === 'complete') after();
+      else window.addEventListener('load', after);
     }
   }
 
