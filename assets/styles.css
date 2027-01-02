@@ -227,9 +227,9 @@ main{flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden}
 @media (max-width:900px){
   .thead,.row{grid-template-columns:78px 56px 150px minmax(0,1.15fr) minmax(0,.9fr) 62px; gap:8px}
   .trace{grid-template-columns:1fr; grid-template-rows:auto 1fr}
-  .steps{max-height:34vh}
+  .steps{max-height:34dvh}
   .drawings{grid-template-columns:1fr; grid-template-rows:1fr auto}
-  .info{max-height:34vh}
+  .info{max-height:34dvh}
 }
 
 /* ---------- الموبايل ---------- */
@@ -340,7 +340,7 @@ main{flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden}
 /* ---------- المانيوال / بحث الشيتات ---------- */
 .manual,.texts{display:grid; grid-template-columns:330px minmax(0,1fr); gap:12px; padding:12px 24px}
 .man-list,.tlist{background:var(--panel); border:1px solid var(--bord); border-radius:12px; padding:8px; min-width:0}
-.plist,.tlist{max-height:calc(100vh - 230px); overflow:auto; display:flex; flex-direction:column; gap:4px}
+.plist,.tlist{max-height:calc(100dvh - 230px); overflow:auto; display:flex; flex-direction:column; gap:4px}
 .prow,.trow{display:grid; gap:6px; text-align:right; background:var(--card); border:1px solid transparent; border-radius:8px;
   padding:7px 9px; cursor:pointer; color:inherit}
 .prow{grid-template-columns:76px minmax(0,1fr)}
@@ -397,14 +397,91 @@ main{flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden}
   .tab{padding:7px 10px; font-size:11px}
   .thead{display:none}
   .row{grid-template-columns:1fr !important; gap:4px}
-  .plist,.tlist{max-height:34vh}
+  .plist,.tlist{max-height:34dvh}
   .vbar{flex-wrap:wrap; gap:6px}
 }
 
 /* ملء المساحة تحت صفوف الأقسام: الصفوف تكبر لتملأ الشاشة بدل فراغ */
 @media (min-width:901px){
-  .home-secs{display:flex; flex-direction:column; min-height:calc(100vh - 205px)}
+  .home-secs{display:flex; flex-direction:column; min-height:calc(100dvh - 205px)}
   .home-secs .seclist{flex:1 1 auto}
   .home-secs .secrow{flex:1 1 0; min-height:58px}
   .home-secs .hsum{margin-top:auto}
+}
+
+/* ---------- سكرول الصفحة على الموبايل ---------- */
+@media (max-width:820px), (pointer:coarse){
+  html,body{height:auto; min-height:100%}
+  body{display:block; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; touch-action:pan-y}
+  main{display:block; overflow:visible; min-height:0; flex:none}
+  .hdr,.tabs{flex:none}
+  .rows,.settings,.step-list,.plist,.tlist,.home,.home-secs,.home-cells,.home-draw,.trace,.drawings,.draw-panel,.info,.manual,.texts,.man-list{
+    max-height:none !important; overflow:visible !important; min-height:0;
+  }
+  .plist,.tlist{height:auto}
+  .draw-wrap{display:block; overflow:visible; padding:6px}
+  .draw-wrap img{max-height:none; width:100%; height:auto; object-fit:contain}
+  .home{grid-template-columns:1fr; padding:10px 12px}
+  .home-secs{display:block}
+  /* عارض الشيت: يفضل صندوق سكرول جواه عشان التكبير/التحريك يشتغل، بارتفاع من الـdvh */
+  .viewer-wrap{min-height:0}
+  .viewer{height:min(62dvh,620px); overflow:auto; touch-action:auto}
+  .man-view{padding:6px}
+  .toast{position:fixed}
+}
+
+/* ---------- إصلاحات اللمس والقراءة على الموبايل ---------- */
+@media (max-width:820px), (pointer:coarse){
+  .btn,.mini,.fchip,.cell-chip,.tab,.prow,.trow,.cellrow{min-height:44px}
+  .mini{padding:9px 12px; font-size:12px}
+  .btn{padding:10px 14px}
+  .badge{font-size:11px}
+  .badge i, .fchip-en, .tab-en{font-size:10px}
+  .fchip-n{font-size:12px}
+  .muted.small,.home-note,.home-sub,.pdoc,.tsh,.pginfo,.vfoot,.tar,.trow .tlbl{font-size:11.5px}
+  .kv{font-size:12.5px}
+  .kv span,.kv b{overflow-wrap:anywhere; word-break:break-word; min-width:0}
+  .kv b{text-align:end}
+  .page{width:100%}
+  .viewer .page{width:100%}
+  .thead{display:none}
+  .lk{grid-template-columns:1fr 1fr; gap:4px 10px}
+  .lk-head{display:none}
+  .settings{grid-template-columns:1fr}
+  .card{min-width:0}
+  .lk span,.lk b{overflow-wrap:anywhere}
+}
+@media (max-width:820px), (pointer:coarse){
+  .viewer .page{width:100% !important}
+  .btn.sq{min-width:44px; min-height:44px}
+  .act .mini, [data-trace].mini{min-width:44px; min-height:44px}
+  .settings .ltr, .settings .kv b, .settings .kv span{max-width:100%; overflow-wrap:anywhere; word-break:break-word}
+  .cell-chip .cell-name{font-size:11.5px !important}
+  .home-sub, .home-note{font-size:11.5px}
+}
+@media (max-width:820px), (pointer:coarse){
+  #view .rows button, #view .row button{min-width:44px; min-height:44px}
+  #view .row .act{justify-self:start}
+}
+@media (max-width:820px), (pointer:coarse){
+  .badge i, .fchip-en, .tab-en, .zp, .zk{font-size:11px}
+  .step-list .ltr, .step-list .muted{font-size:11.5px}
+}
+@media (max-width:820px), (pointer:coarse){
+  .trace{display:flex; flex-direction:column; gap:10px}
+  .trace > *{min-width:0}
+  .step-list{flex:none; overflow:visible; max-height:none}
+  .viewer-wrap{flex:none}
+  .manual,.texts{display:flex; flex-direction:column; gap:10px}
+  .man-list,.tlist{flex:none; overflow:visible}
+  .man-view{flex:none}
+  .drawings{display:flex; flex-direction:column; gap:10px}
+  .draw-panel{flex:none}
+  .home{display:flex; flex-direction:column; gap:10px}
+}
+@media (max-width:820px), (pointer:coarse){
+  .steps{max-height:none !important; overflow:visible}
+  .steps-h{position:static}
+  .viewer-wrap{position:static}
+  .vfoot{margin-top:4px}
 }
