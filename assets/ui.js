@@ -17,7 +17,7 @@ var UI = (function () {
     type: 'all',
     pathId: 'PATH01',
     stepIndex: 0,
-    zoom: 1.25
+    zoom: (window.innerWidth<=820?1:1.25)
   };
 
   var $ = function (sel) { return document.querySelector(sel); };
@@ -416,13 +416,16 @@ var UI = (function () {
     requestAnimationFrame(centerHighlight);
   }
 
-  function setZoom(z) {
-    state.zoom = Math.min(3, Math.max(0.5, Math.round(z * 100) / 100));
+  var ZMIN = 1, ZMAX = 4;
+  function setZoom(z, keepScroll) {
+    state.zoom = Math.min(ZMAX, Math.max(ZMIN, Math.round(z * 100) / 100));
     var p = $('#page');
     if (p) p.style.width = (state.zoom * 100) + '%';
     var zp = $('#zoomPct');
     if (zp) zp.textContent = Math.round(state.zoom * 100) + '%';
-    requestAnimationFrame(centerHighlight);
+    var v = $('#viewer');
+    if (v) v.classList.toggle('zoomed', state.zoom > 1.001);
+    if (!keepScroll) requestAnimationFrame(centerHighlight);
   }
 
   function centerHighlight() {
@@ -538,13 +541,92 @@ var UI = (function () {
     var zi = $('#zIn'), zo = $('#zOut'), zr = $('#zReset');
     if (zi) zi.addEventListener('click', function () { setZoom(state.zoom + 0.25); });
     if (zo) zo.addEventListener('click', function () { setZoom(state.zoom - 0.25); });
-    if (zr) zr.addEventListener('click', function () { setZoom(1.25); });
+    if (zr) zr.addEventListener('click', function () { setZoom(1); });
+    bindPinch();
     var pimg = $('#pageImg');
     if (pimg) {
       if (pimg.complete) requestAnimationFrame(centerHighlight);
       else pimg.addEventListener('load', function () { requestAnimationFrame(centerHighlight); });
     }
     requestAnimationFrame(centerHighlight);
+  }
+
+
+  /* ---------- تكبير الإصبعين + تحريك بإصبع + دبل تاف ---------- */
+  function bindPinch() {
+    var v = $('#viewer');
+    if (!v || v.dataset.pinch === '1') return;
+    v.dataset.pinch = '1';
+    var pts = {}, startDist = 0, startZoom = 1, startMid = null, startScroll = null, panFrom = null;
+    var lastTap = 0, lastTapXY = null;
+
+    function pos(e) { var r = v.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy) || 1; }
+    function mid(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+    function n() { return Object.keys(pts).length; }
+
+    v.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('.vbar')) return;
+      pts[e.pointerId] = pos(e);
+      if (n() === 2) {
+        var ids = Object.keys(pts);
+        startDist = dist(pts[ids[0]], pts[ids[1]]);
+        startZoom = state.zoom;
+        startMid = mid(pts[ids[0]], pts[ids[1]]);
+        startScroll = { left: v.scrollLeft, top: v.scrollTop };
+        panFrom = null;
+      } else if (n() === 1) {
+        panFrom = { x: pts[e.pointerId].x, y: pts[e.pointerId].y, left: v.scrollLeft, top: v.scrollTop };
+      }
+      try { v.setPointerCapture(e.pointerId); } catch (err) {}
+    }, { passive: true });
+
+    v.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = pos(e);
+      if (n() >= 2 && startDist) {
+        e.preventDefault();
+        var ids = Object.keys(pts);
+        var d = dist(pts[ids[0]], pts[ids[1]]);
+        var z = Math.min(ZMAX, Math.max(ZMIN, startZoom * (d / startDist)));
+        setZoom(z, true);
+        var m = mid(pts[ids[0]], pts[ids[1]]);
+        var ratio = state.zoom / startZoom;
+        v.scrollLeft = (startScroll.left + startMid.x) * ratio - m.x;
+        v.scrollTop = (startScroll.top + startMid.y) * ratio - m.y;
+      } else if (n() === 1 && panFrom && state.zoom > 1.001) {
+        e.preventDefault();
+        var p0 = pts[e.pointerId];
+        v.scrollLeft = panFrom.left - (p0.x - panFrom.x);
+        v.scrollTop = panFrom.top - (p0.y - panFrom.y);
+      }
+    }, { passive: false });
+
+    function up(e) {
+      var was = n();
+      delete pts[e.pointerId];
+      if (was <= 2) { startDist = 0; startMid = null; }
+      if (n() === 0) panFrom = null;
+      if (n() === 1) { var id = Object.keys(pts)[0]; panFrom = { x: pts[id].x, y: pts[id].y, left: v.scrollLeft, top: v.scrollTop }; }
+      /* دبل تاف: 100% <-> 200% */
+      if (was === 1) {
+        var now = Date.now(), p = pos(e);
+        if (lastTap && now - lastTap < 320 && lastTapXY && Math.abs(p.x - lastTapXY.x) < 30 && Math.abs(p.y - lastTapXY.y) < 30) {
+          setZoom(state.zoom > 1.001 ? 1 : 2, true);
+          if (state.zoom > 1.001) {
+            v.scrollLeft = p.x * state.zoom - v.clientWidth / 2;
+            v.scrollTop = p.y * state.zoom - v.clientHeight / 2;
+          }
+          lastTap = 0; lastTapXY = null;
+          return;
+        }
+        lastTap = now; lastTapXY = p;
+      }
+    }
+    v.addEventListener('pointerup', up, { passive: true });
+    v.addEventListener('pointercancel', up, { passive: true });
+    /* منع سكرول الصفحة وقت ما إصبعين على العارض */
+    v.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length >= 2) e.preventDefault(); }, { passive: false });
   }
 
   function renderManual() {
@@ -643,7 +725,9 @@ var UI = (function () {
         '<section class="draw-panel">' +
           '<div class="bar tight"><div class="cells">' + chips + '</div><div class="grow"></div>' +
             '<span class="pill teal">رسمة معتمدة</span></div>' +
-          '<div class="draw-wrap"><img id="drawImg" src="' + esc(cell.approvedDrawing) + '" alt="الرسمة المعتمدة ' + esc(cell.code) + '"></div>' +
+          '<div class="draw-wrap"><a class="draw-link" href="' + esc(cell.approvedDrawing) + '" target="_blank" rel="noopener" title="افتح الرسمة بالحجم الكامل">' +
+            '<img id="drawImg" src="' + esc(cell.approvedDrawing) + '" alt="الرسمة المعتمدة ' + esc(cell.code) + '"></a></div>' +
+          '<div class="draw-hint">دوس على الرسمة تفتحها بالحجم الكامل وتكبّرها بإيدك</div>' +
         '</section>' +
         '<aside class="info">' +
           '<h3>خلية ' + L(cell.code) + '</h3>' +
@@ -768,7 +852,7 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.5.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.6.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
           '<p class="muted small">لو النسخة اللي عندك قديمة، اضغط تحديث: بيمسح الكاش ويعيد التحميل من الشبكة.</p>' +
