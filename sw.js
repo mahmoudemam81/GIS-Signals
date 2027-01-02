@@ -1,5 +1,5 @@
 /* أوفلاين بعد أول فتحة — الملف ده بيتولّد تلقائيًا مع كل بناء */
-var CACHE = 'gis500-e14f56e4';
+var CACHE = 'gis500-933a7bef';
 var FILES = [
   './assets/data.js',
   './assets/img/sld-b01.png',

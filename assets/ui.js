@@ -380,7 +380,7 @@ var UI = (function () {
             '</div>' +
           '</div>' +
           '<div class="viewer" id="viewer">' +
-            '<div class="page" id="page" style="width:' + (state.zoom * 100) + '%">' +
+            '<div class="page" id="page" style="width:' + pageWidth() + '">' +
               '<img id="pageImg" src="' + esc(page.image) + '" alt="' + esc(GISLogic.sheetLabel(d, page.number)) + '">' +
               '<div class="hl" id="hl" style="left:' + hs.left + ';top:' + hs.top + ';width:' + hs.width + ';height:' + hs.height + '"></div>' +
             '</div>' +
@@ -417,10 +417,17 @@ var UI = (function () {
   }
 
   var ZMIN = 1, ZMAX = 4;
+  /* على الموبايل بنرسم الشيت بعرض كبير بالبكسل (مش نسبة) عشان المستخدم يسحب
+     ويكبّر بتكبير المتصفح نفسه من غير أي كود إيماءات. */
+  function pageWidth() {
+    var small = window.matchMedia && window.matchMedia('(max-width:820px), (pointer:coarse)').matches;
+    if (small) return Math.round(1200 * state.zoom) + 'px';
+    return (state.zoom * 100) + '%';
+  }
   function setZoom(z, keepScroll) {
     state.zoom = Math.min(ZMAX, Math.max(ZMIN, Math.round(z * 100) / 100));
     var p = $('#page');
-    if (p) p.style.width = (state.zoom * 100) + '%';
+    if (p) p.style.width = pageWidth();
     var zp = $('#zoomPct');
     if (zp) zp.textContent = Math.round(state.zoom * 100) + '%';
     var v = $('#viewer');
@@ -523,7 +530,7 @@ var UI = (function () {
     var st = rect ? { left: (rect.x * 100) + '%', top: (rect.y * 100) + '%', width: (rect.w * 100) + '%', height: (rect.h * 100) + '%' }
                   : { left: '0', top: '0', width: '0', height: '0' };
     return '<div class="viewer" id="viewer">' +
-        '<div class="page" id="page" style="width:' + (state.zoom * 100) + '%">' +
+        '<div class="page" id="page" style="width:' + pageWidth() + '">' +
           '<img id="pageImg" draggable="false" src="' + esc(p.image) + '" alt="' + esc(GISLogic.sheetLabel(d, p.number)) + '">' +
           '<div class="hl' + (rect ? '' : ' off') + '" id="hl" style="left:' + st.left + ';top:' + st.top + ';width:' + st.width + ';height:' + st.height + '"></div>' +
         '</div></div>' +
@@ -552,101 +559,8 @@ var UI = (function () {
   }
 
 
-  /* ---------- تكبير الإصبعين + تحريك بإصبع + دبل تاف (touch events) ---------- */
-  function bindPinch() {
-    var v = $('#viewer');
-    if (!v || v.dataset.pinch === '1') return;
-    v.dataset.pinch = '1';
-    var pinch = null;        /* {d0, z0, mid0, sl0, st0} */
-    var pan = null;          /* {x, y, sl, st} */
-    var lastTap = 0, lastTapXY = null;
-
-    function local(t) { var r = v.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top }; }
-    function dist2(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy) || 1; }
-    function mid2(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
-
-    function onStart(e) {
-      if (e.target.closest && e.target.closest('.vbar')) return;
-      if (e.touches.length >= 2) {
-        var a = local(e.touches[0]), b = local(e.touches[1]);
-        pinch = { d0: dist2(a, b), z0: state.zoom, mid0: mid2(a, b), sl0: v.scrollLeft, st0: v.scrollTop };
-        pan = null;
-        v.classList.add('gesturing');
-      } else if (e.touches.length === 1) {
-        var p = local(e.touches[0]);
-        pan = { x: p.x, y: p.y, sl: v.scrollLeft, st: v.scrollTop };
-      }
-    }
-
-    function onMove(e) {
-      if (e.touches.length >= 2 && pinch) {
-        e.preventDefault();
-        var a = local(e.touches[0]), b = local(e.touches[1]);
-        var d = dist2(a, b), m = mid2(a, b);
-        var z = Math.min(ZMAX, Math.max(ZMIN, pinch.z0 * (d / pinch.d0)));
-        setZoom(z, true);
-        var ratio = state.zoom / pinch.z0;
-        v.scrollLeft = (pinch.sl0 + pinch.mid0.x) * ratio - m.x;
-        v.scrollTop = (pinch.st0 + pinch.mid0.y) * ratio - m.y;
-      } else if (e.touches.length === 1 && pan) {
-        e.preventDefault();
-        var p = local(e.touches[0]);
-        if (state.zoom > 1.001) {
-          v.scrollLeft = pan.sl - (p.x - pan.x);
-          v.scrollTop = pan.st - (p.y - pan.y);
-        } else {
-          /* الشيت مش مكبّر: سحب الصفحة نفسها بإصبع واحد فوق العارض */
-          window.scrollBy(0, pan.y - p.y);
-        }
-      }
-    }
-
-    function onEnd(e) {
-      if (e.touches.length === 0) {
-        var wasPinch = !!pinch;
-        pinch = null; pan = null;
-        v.classList.remove('gesturing');
-        if (!wasPinch && e.changedTouches && e.changedTouches.length === 1) {
-          var p = local(e.changedTouches[0]);
-          var now = Date.now();
-          if (lastTap && now - lastTap < 320 && lastTapXY && Math.abs(p.x - lastTapXY.x) < 32 && Math.abs(p.y - lastTapXY.y) < 32) {
-            var zoomIn = state.zoom <= 1.001;
-            setZoom(zoomIn ? 2 : 1, true);
-            if (zoomIn) {
-              v.scrollLeft = p.x * state.zoom - v.clientWidth / 2;
-              v.scrollTop = p.y * state.zoom - v.clientHeight / 2;
-            } else { v.scrollLeft = 0; v.scrollTop = 0; }
-            lastTap = 0; lastTapXY = null;
-            return;
-          }
-          lastTap = now; lastTapXY = p;
-        }
-      } else if (e.touches.length === 1) {
-        pinch = null;
-        var q = local(e.touches[0]);
-        pan = { x: q.x, y: q.y, sl: v.scrollLeft, st: v.scrollTop };
-      }
-    }
-
-    v.addEventListener('touchstart', onStart, { passive: false });
-    v.addEventListener('touchmove', onMove, { passive: false });
-    v.addEventListener('touchend', onEnd, { passive: false });
-    v.addEventListener('touchcancel', onEnd, { passive: false });
-    /* ماوس/تراك باد للتحريك بعد التكبير */
-    var mpan = null;
-    v.addEventListener('mousedown', function (e) {
-      if (state.zoom <= 1.001) return;
-      mpan = { x: e.clientX, y: e.clientY, sl: v.scrollLeft, st: v.scrollTop };
-      v.classList.add('gesturing');
-      e.preventDefault();
-    });
-    window.addEventListener('mousemove', function (e) {
-      if (!mpan) return;
-      v.scrollLeft = mpan.sl - (e.clientX - mpan.x);
-      v.scrollTop = mpan.st - (e.clientY - mpan.y);
-    });
-    window.addEventListener('mouseup', function () { mpan = null; v.classList.remove('gesturing'); });
-  }
+  /* التكبير والتحريك بقوا أصليين من المتصفح: صورة بعرض 1200px جوه صندوق overflow:auto */
+  function bindPinch() {}
 
   function renderManual() {
     var d = GISData.all();
@@ -871,7 +785,7 @@ var UI = (function () {
         '</div>' +
         '<div class="card">' +
           '<h3>عن التطبيق</h3>' +
-          '<div class="kv"><span>النسخة</span><b>' + L('1.7.0') + '</b></div>' +
+          '<div class="kv"><span>النسخة</span><b>' + L('1.8.0') + '</b></div>' +
           '<div class="kv"><span>النوع</span><b>صفحة واحدة — ملفات static</b></div>' +
           '<div class="kv"><span>أوفلاين</span><b id="swState">—</b></div>' +
           '<p class="muted small">لو النسخة اللي عندك قديمة، اضغط تحديث: بيمسح الكاش ويعيد التحميل من الشبكة.</p>' +
